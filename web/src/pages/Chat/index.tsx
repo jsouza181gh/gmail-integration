@@ -1,10 +1,9 @@
 import { useQuery } from '@tanstack/react-query'
 import { useEffect, useRef, useState } from 'react'
-import { Link, useSearchParams } from 'react-router'
+import { useSearchParams } from 'react-router'
 import * as api from '../../api/endpoints'
 import { ApiError } from '../../api/errors'
 import type { ChatMessage } from '../../api/schemas'
-import { usePendingCount } from '../../api/hooks'
 import { formatWhen } from '../../lib/format'
 import { Empty } from '../../ui/Empty'
 import { Icon } from '../../ui/Icon'
@@ -79,7 +78,6 @@ export default function Chat() {
     setModel(m)
   }
   useFailureToasts(chat.messages, toast.show)
-  const pending = usePendingCount()
   const [params, setParams] = useSearchParams()
   // 'Discutir no chat' (Aprovações) arrives as ?draft=...
   const [text, setText] = useState(() => params.get('draft') ?? '')
@@ -115,10 +113,24 @@ export default function Chat() {
   return (
     <div className="chat-page">
       <header className="chat-head">
-        <h1 className="h-heading">Chat</h1>
+        <span className="chat-head__title">
+          <h1 className="h-heading">Chat</h1>
+          <label className="chat-model" title="Modelo do chat: Auto tenta do melhor ao mais leve">
+            <span>Modelo:</span>
+            <select aria-label="Modelo" value={chosen ?? ''} onChange={(e) => pickModel(e.target.value || null)}>
+              <option value="">Auto</option>
+              {(models.data?.models ?? []).map((m) => (
+                <option key={m} value={m}>
+                  {m}
+                </option>
+              ))}
+            </select>
+            <Icon name="chevrondown" />
+          </label>
+        </span>
         <span className="toolbar">
           {chat.conversations.length > 1 ? (
-            <label className="ia-input ia-input--dark" style={{ height: 32 }}>
+            <label className="ia-input ia-input--dark chat-conv" style={{ height: 32 }}>
               <select
                 aria-label="Conversa"
                 value={chat.current ?? ''}
@@ -163,19 +175,7 @@ export default function Chat() {
           onSend={(t) => attempt(() => chat.send(t, chosen), 'Não foi possível enviar.')}
           onAudio={(wav) => attempt(() => chat.sendAudio(wav, chosen), 'Não foi possível enviar o áudio.')}
           onError={(m) => toast.show(m)}
-          models={models.data?.models ?? []}
-          model={chosen}
-          onModel={pickModel}
         />
-        <p className="t-small ia-subtle chat-foot__note">
-          Mudanças de regra e de configuração sempre pedem confirmação.
-          {pending > 0 ? (
-            <>
-              {' Você também tem '}
-              <Link to="/aprovacoes">{pending === 1 ? '1 aprovação pendente' : `${pending} aprovações pendentes`}</Link>.
-            </>
-          ) : null}
-        </p>
       </footer>
     </div>
   )

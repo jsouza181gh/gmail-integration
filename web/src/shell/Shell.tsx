@@ -1,9 +1,10 @@
 import { useQueryClient } from '@tanstack/react-query'
-import { useState } from 'react'
-import { Outlet, useNavigate } from 'react-router'
+import { useEffect, useState } from 'react'
+import { Outlet, useLocation, useNavigate } from 'react-router'
 import { logout } from '../api/endpoints'
 import { useMe, usePendingCount } from '../api/hooks'
 import { BottomNav } from './BottomNav'
+import { ChatFab } from './ChatFab'
 import { MoreSheet } from './MoreSheet'
 import { SideNav } from './SideNav'
 import { WarningsBanner } from './WarningsBanner'
@@ -14,6 +15,13 @@ export function Shell() {
   const me = useMe()
   const pending = usePendingCount()
   const [moreOpen, setMoreOpen] = useState(false)
+  const { pathname } = useLocation()
+  const fab = !(pathname === '/chat' || pathname.startsWith('/chat/'))
+
+  // a new screen starts at its top (the browser keeps the old scroll otherwise)
+  useEffect(() => {
+    window.scrollTo(0, 0)
+  }, [pathname])
 
   const signOut = async () => {
     try {
@@ -38,6 +46,7 @@ export function Shell() {
         <WarningsBanner />
         <Outlet />
       </main>
+      {fab ? <ChatFab /> : null}
       <div className="shell__bottom">
         <BottomNav pending={pending} onMore={() => setMoreOpen(true)} />
       </div>
