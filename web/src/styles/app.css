@@ -63,7 +63,7 @@ button { font-family: inherit; }
   .shell__side { display: none; }
   .shell__main { margin: 0; border: 0; border-radius: 0; background: var(--surface-0); padding-bottom: calc(var(--nav-bottom-height) + 16px); }
   .shell__bottom { display: block; position: fixed; left: 0; right: 0; bottom: 0; z-index: 20; }
-  .page { padding: var(--space-4) var(--space-4) var(--space-8); gap: var(--space-4); }
+  .page { padding: var(--space-4) var(--space-4) 0; gap: var(--space-4); }
   .h-display { font-size: 20px; line-height: 28px; }
 }
 

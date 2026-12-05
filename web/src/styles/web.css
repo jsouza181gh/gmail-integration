@@ -105,21 +105,23 @@ button.ia-bottomnav__item { border: 0; background: none; cursor: pointer; }
 .chat-head .ia-input { min-width: 0; max-width: 100%; }
 .chat-head select { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .chat-foot { position: sticky; bottom: 0; padding: 8px 24px 24px; background: var(--bg); }
-.chat-foot__note { margin: 8px 0 0; text-align: center; }
 .chat-composer { display: flex; align-items: flex-end; gap: 8px; background: var(--surface-3); border-radius: 24px; padding: 8px; }
 .chat-composer__field { flex: 1 1 0; min-width: 0; display: flex; align-items: center; min-height: 40px; padding-left: 12px; }
 .chat-composer__input { all: unset; width: 100%; max-height: 160px; overflow-y: auto; font: 400 15px/22px var(--font-sans); color: var(--ink); white-space: pre-wrap; field-sizing: content; }
 .chat-composer__rec { flex: 1 1 0; display: flex; align-items: center; gap: 8px; min-height: 40px; font-size: 14px; color: var(--ink-muted); }
 .chat-rec-dot { width: 10px; height: 10px; border-radius: 9999px; background: var(--danger); }
 .chat-round { border-radius: 9999px; }
-.chat-composer__model { flex: 0 0 auto; max-width: 11rem; height: 32px; padding: 0 10px; border-radius: 9999px; border: 1px solid var(--line); background: var(--surface-2); color: var(--ink-muted); font-family: var(--font-sans); text-overflow: ellipsis; cursor: pointer; }
-.chat-composer__model:focus-visible { outline: 2px solid var(--accent, #10a37f); outline-offset: 2px; }
+.chat-head__title { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
+.chat-model { display: inline-flex; align-items: center; gap: 4px; height: 32px; padding: 0 10px 0 12px; border-radius: var(--radius-full); border: 1px solid var(--line); background: var(--bg); color: var(--ink-muted); font: 400 13px/18px var(--font-sans); }
+.chat-model select { all: unset; max-width: 11rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink); cursor: pointer; }
+.chat-model svg { width: 14px; height: 14px; color: var(--ink-subtle); pointer-events: none; }
+.chat-model:focus-within { outline: 2px solid var(--focus); outline-offset: 2px; }
 @media (max-width: 639px) {
   .chat-head { padding: 16px 16px 0; }
   .chat-main { padding: 16px; }
   .chat-foot { padding: 8px 16px 16px; bottom: var(--nav-bottom-height); }
   .chat-user { max-width: 90%; }
-  .chat-composer__model { max-width: 6.5rem; padding: 0 6px; }
+  .chat-head h1, .chat-conv { display: none; }
 }
 
 /* Caixa: list + detail on wide screens; one pane at a time below 900px */
@@ -234,3 +236,22 @@ button.ia-bottomnav__item { border: 0; background: none; cursor: pointer; }
   .pager .pager__next { order: 2; }
 }
 .group-card__pager { padding: 10px 16px 12px; border-top: 1px solid var(--line); }
+
+/* Phones: the bottom nav is fixed, so anything sticky to the bottom sits above it. */
+@media (max-width: 639px) {
+  .batch-bar { position: static; } /* phones: last block of the page, never floating over the list */
+  /* main already reserves the nav height below; 100dvh ignores the browser toolbars */
+  .chat-page { min-height: calc(100dvh - var(--nav-bottom-height) - 16px); }
+}
+
+/* Floating chat button (phones only; hidden on /chat). Figma: Chat FAB, "balão + faísca". */
+.chat-fab { display: none; }
+@media (max-width: 639px) {
+  .chat-fab {
+    display: grid; place-items: center; position: fixed; right: 16px; bottom: calc(var(--nav-bottom-height) + 16px);
+    z-index: 21; width: 56px; height: 56px; border-radius: var(--radius-full);
+    background: var(--ember-600); box-shadow: var(--shadow-raised);
+  }
+  .chat-fab svg { width: 26px; height: 26px; }
+  .toast-host { bottom: calc(var(--nav-bottom-height) + 88px); }
+}

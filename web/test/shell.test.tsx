@@ -1,7 +1,7 @@
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http } from 'msw'
-import { expect, test } from 'vitest'
+import { expect, test, vi } from 'vitest'
 import { action } from './fixtures'
 import { server } from './server'
 import { json, noContent, renderApp, signedIn, unauthorized } from './render'
@@ -89,3 +89,24 @@ function backfillPaused() {
     turbo_available: false,
   }
 }
+
+test('changing_screen_scrolls_back_to_the_top', async () => {
+  signedIn([])
+  const scroll = vi.spyOn(window, 'scrollTo')
+  const user = userEvent.setup()
+  renderApp('/')
+  const side = (await screen.findAllByRole('navigation', { name: 'Principal' }))[0]!
+  scroll.mockClear()
+  await user.click(within(side).getByRole('link', { name: /Caixa/ }))
+  await waitFor(() => expect(scroll).toHaveBeenCalledWith(0, 0))
+  scroll.mockRestore()
+})
+
+test('chat_button_opens_the_chat_and_hides_there', async () => {
+  signedIn([])
+  const user = userEvent.setup()
+  renderApp('/')
+  await user.click(await screen.findByRole('link', { name: 'Abrir o chat' }))
+  expect(await screen.findByLabelText('Mensagem')).toBeInTheDocument()
+  expect(screen.queryByRole('link', { name: 'Abrir o chat' })).not.toBeInTheDocument()
+})
