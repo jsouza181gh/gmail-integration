@@ -87,7 +87,7 @@ export default function Login() {
 
   const heading =
     step === 'password'
-      ? 'Entrar no Inbox Agent'
+      ? 'Entrar no Crivo'
       : step === 'code'
         ? recovery
           ? 'Recovery code'

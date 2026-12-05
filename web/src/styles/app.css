@@ -1,4 +1,4 @@
-/* App shell + page layout for the Inbox Agent panel (uses ds/inbox-agent tokens). */
+/* App shell + page layout for the Crivo panel (uses ds/inbox-agent tokens). */
 :root { color-scheme: dark; }
 select { background-color: var(--surface-4); color: var(--ink); }
 body { margin: 0; background: var(--surface-1); color: var(--ink); font-family: var(--font-sans); -webkit-font-smoothing: antialiased; }

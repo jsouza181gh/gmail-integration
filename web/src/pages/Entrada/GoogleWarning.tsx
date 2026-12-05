@@ -25,12 +25,12 @@ export function GoogleWarningMocks() {
           <span className="gwarn__btn">Voltar à segurança</span>
         </p>
       </Mock>
-      <Mock label="Exemplo da segunda tela do Google: o link Acessar Inbox Agent (não seguro) destacado">
+      <Mock label="Exemplo da segunda tela do Google: o link Acessar Crivo (não seguro) destacado">
         <p className="gwarn__text">
           Ao continuar, você permite que o app acesse sua conta, como combinado nas próximas telas.
         </p>
         <p className="gwarn__row">
-          <span className="gwarn__link gwarn__link--hot">Acessar Inbox Agent (não seguro)</span>
+          <span className="gwarn__link gwarn__link--hot">Acessar Crivo (não seguro)</span>
         </p>
       </Mock>
     </div>

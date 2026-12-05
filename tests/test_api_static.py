@@ -12,7 +12,7 @@ from tests.api_fakes import ORIGIN, Api
 @pytest.fixture
 def dist(tmp_path: Path) -> Path:
     (tmp_path / "assets").mkdir()
-    (tmp_path / "index.html").write_text("<!doctype html><title>Inbox Agent</title>")
+    (tmp_path / "index.html").write_text("<!doctype html><title>Crivo</title>")
     (tmp_path / "assets" / "app-abc123.js").write_text("console.log('ok')")
     (tmp_path / "favicon.svg").write_text("<svg/>")
     return tmp_path
@@ -31,7 +31,7 @@ def test_root_and_spa_routes_serve_index_without_cache(
     for path in ("/", "/caixa/abc123", "/aprovacoes"):
         r = client.get(path)
         assert r.status_code == 200, path
-        assert "Inbox Agent" in r.text
+        assert "Crivo" in r.text
         assert r.headers["cache-control"] == "no-cache"
 
 

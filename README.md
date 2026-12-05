@@ -175,7 +175,7 @@ Desbloqueio: `docker compose exec api python -m src.cli.unlock --list | --ip <IP
 
 ## Painel web
 
-Vite + React + TypeScript em `web/`, fiel ao design "Inbox Agent" (uma cor só, brasa sobre quase-preto). Toda resposta da API passa por schema zod; `any` é proibido (oxlint). O build (`npm run build`) vai para a imagem Docker (`/app/web/dist`, variável `WEB_DIST`) e a API serve o painel em `/` com fallback de SPA; `/api`, `/webhooks` e `/healthz` continuam vindo antes.
+Vite + React + TypeScript em `web/`, fiel ao design "Crivo" (uma cor só, brasa sobre quase-preto). Toda resposta da API passa por schema zod; `any` é proibido (oxlint). O build (`npm run build`) vai para a imagem Docker (`/app/web/dist`, variável `WEB_DIST`) e a API serve o painel em `/` com fallback de SPA; `/api`, `/webhooks` e `/healthz` continuam vindo antes.
 
 ```bash
 cd web && npm ci

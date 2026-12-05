@@ -49,9 +49,9 @@ export default function Entrar() {
           <span className="login__mark">
             <Icon name="mail" size={24} />
           </span>
-          <h1 className="h-title">Você foi convidado para o Inbox Agent</h1>
+          <h1 className="h-title">Você foi convidado para o Crivo</h1>
           <p className="t-small ia-muted" style={{ margin: 0 }}>
-            O Inbox Agent lê os e-mails que chegam no seu Gmail, separa o que importa e sugere o que fazer
+            O Crivo lê os e-mails que chegam no seu Gmail, separa o que importa e sugere o que fazer
             com cada um. Nada é apagado, escondido ou enviado sem você aprovar.
           </p>
         </div>
@@ -91,7 +91,7 @@ export default function Entrar() {
                 Antes de continuar: o Google vai mostrar um aviso
               </h2>
               <p className="t-small ia-muted" style={{ margin: 0 }}>
-                O Inbox Agent é um app novo e pequeno, que o Google ainda não revisou. Por isso aparece um
+                O Crivo é um app novo e pequeno, que o Google ainda não revisou. Por isso aparece um
                 aviso de segurança. É normal e esperado, e não significa que algo está errado. Veja como
                 passar:
               </p>
@@ -104,7 +104,7 @@ export default function Entrar() {
                   <strong>Avançado</strong> (um link pequeno, abaixo do texto).
                 </li>
                 <li>
-                  Depois clique em <strong>“Acessar Inbox Agent (não seguro)”</strong>.
+                  Depois clique em <strong>“Acessar Crivo (não seguro)”</strong>.
                 </li>
                 <li>
                   Na tela de permissões, <strong>marque todas as caixinhas</strong> e clique em Continuar. Sem

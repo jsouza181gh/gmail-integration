@@ -1,4 +1,5 @@
 import { NavLink } from 'react-router'
+import { CrivoMark, CrivoWordmark } from '../ui/Brand'
 import { Icon, type IconName } from '../ui/Icon'
 
 export interface NavItem {
@@ -56,10 +57,8 @@ export function SideNav({
   return (
     <nav className="ia-sidenav sn" aria-label="Principal">
       <div className="ia-sidenav__brand">
-        <span className="ia-sidenav__mark">
-          <Icon name="mail" />
-        </span>
-        <span className="sn-txt">Inbox Agent</span>
+        <CrivoMark size={30} className="sn-mark" />
+        <CrivoWordmark height={22} className="sn-txt" />
       </div>
       {MAIN_ITEMS.map((item) => (
         <Item key={item.to} item={item} count={item.to === '/aprovacoes' ? pending : undefined} />

@@ -181,7 +181,7 @@ test('expired_onboarding_cookie_goes_to_login', async () => {
     http.post('/api/auth/refresh', () => json({ detail: 'x' }, 401)),
   )
   renderApp('/onboarding')
-  expect(await screen.findByRole('heading', { name: 'Entrar no Inbox Agent' })).toBeInTheDocument()
+  expect(await screen.findByRole('heading', { name: 'Entrar no Crivo' })).toBeInTheDocument()
 })
 
 test('existing_users_without_the_new_fields_still_open_the_panel', async () => {

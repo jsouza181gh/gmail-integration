@@ -11,7 +11,7 @@ export default function NaoConvidado() {
           </span>
           <h1 className="h-title">Você ainda não foi convidado</h1>
           <p className="t-small ia-muted" style={{ margin: 0 }}>
-            O Inbox Agent funciona só por convite, por enquanto. Peça um convite a quem apresentou o
+            O Crivo funciona só por convite, por enquanto. Peça um convite a quem apresentou o
             assistente a você: chega um link para abrir, e a entrada leva poucos minutos.
           </p>
         </div>
