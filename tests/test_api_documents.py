@@ -43,11 +43,16 @@ def api(session_factory: sessionmaker[Session]) -> Api:
 
 def test_list_filters(api: Api) -> None:
     c = api.client
-    fiscal = c.get("/api/documents", params={"class": "fiscal"}).json()
-    assert [d["title"] for d in fiscal] == ["NF", "Boleto Light"]
+    page = c.get("/api/documents", params={"class": "fiscal"}).json()
+    fiscal = page["items"]
+    assert [d["title"] for d in fiscal] == ["NF", "Boleto Light"] and page["total"] == 2
     assert fiscal[1]["amount_cents"] == 18990 and fiscal[1]["email_subject"] == "Sua conta"
-    assert [d["id"] for d in c.get("/api/documents", params={"type": "cnh"}).json()] == [2]
-    assert [d["id"] for d in c.get("/api/documents", params={"q": "light"}).json()] == [1]
+    assert [d["id"] for d in c.get("/api/documents", params={"type": "cnh"}).json()["items"]] == [2]
+    assert [d["id"] for d in c.get("/api/documents", params={"q": "light"}).json()["items"]] == [1]
+    one = c.get("/api/documents", params={"class": "fiscal", "limit": 1, "offset": 1}).json()
+    assert [d["title"] for d in one["items"]] == ["Boleto Light"] and one["total"] == 2
+    # counts per class ignore the class filter (they label the chips) but follow the search
+    assert page["counts"]["all"] >= page["counts"]["fiscal"] == 2
 
 
 def test_link_then_download_records_event(api: Api) -> None:

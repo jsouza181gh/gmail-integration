@@ -7,9 +7,10 @@ after and never opens another document. Every download is a security event.
 from urllib.parse import quote
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
-from sqlalchemy import or_, select
+from sqlalchemy import Select, func, or_, select
+from sqlalchemy.orm import Session
 
-from src.api import queries
+from src.api import paging, queries
 from src.api.deps import get_deps, optional_user, request_ip, require_user
 from src.auth.crypto import issue_download, read_download
 from src.db.models import Attachment, Email
@@ -17,6 +18,20 @@ from src.gmail.full import fetch_attachment
 from src.llm.types import Schema
 
 router = APIRouter(prefix="/api/documents", dependencies=[Depends(require_user)], tags=["documents"])
+
+
+class DocCounts(Schema):
+    """Documents per class for the filter chips; follows the search, not the class filter."""
+    all: int
+    fiscal: int
+    pessoal: int
+    trabalho: int
+
+
+class DocumentPage(Schema):
+    items: list[queries.DocumentOut]
+    total: int
+    counts: DocCounts
 
 
 class LinkOut(Schema):
@@ -31,25 +46,36 @@ def list_documents(
     doc_type: str | None = Query(None, alias="type"),
     q: str | None = None,
     status: str = "done",
-    before_id: int | None = None,
-    limit: int = Query(100, ge=1, le=500),
-) -> list[queries.DocumentOut]:
-    stmt = select(Attachment, Email).join(Email, Email.id == Attachment.email_id).where(
+    skip_reason: str | None = None,
+    offset: int = Query(0, ge=0),
+    limit: int = Query(paging.PAGE_SIZE, ge=1, le=paging.PAGE_MAX),
+) -> DocumentPage:
+    base = select(Attachment, Email).join(Email, Email.id == Attachment.email_id).where(
         Attachment.status == status
     )
-    if doc_class:
-        stmt = stmt.where(Attachment.doc_class == doc_class)
     if doc_type:
-        stmt = stmt.where(Attachment.doc_type == doc_type)
+        base = base.where(Attachment.doc_type == doc_type)
+    if skip_reason:
+        base = base.where(Attachment.skip_reason == skip_reason)
     if q:
         like = f"%{q.strip()[:100]}%"
-        stmt = stmt.where(or_(Attachment.title.ilike(like), Attachment.issuer.ilike(like),
+        base = base.where(or_(Attachment.title.ilike(like), Attachment.issuer.ilike(like),
                               Attachment.filename.ilike(like)))
-    if before_id is not None:
-        stmt = stmt.where(Attachment.id < before_id)
+    stmt = base.where(Attachment.doc_class == doc_class) if doc_class else base
     with get_deps(request).sf() as s:
-        rows = s.execute(stmt.order_by(Attachment.id.desc()).limit(limit)).all()
-        return [queries.document_out(a, e) for a, e in rows]
+        rows, total = paging.fetch_rows(s, stmt.order_by(Attachment.id.desc()), offset, limit)
+        per_class = _class_counts(s, base)
+        return DocumentPage(
+            items=[queries.document_out(a, e) for a, e in rows],
+            total=total,
+            counts=DocCounts(all=paging.count(s, base), fiscal=per_class.get("fiscal", 0),
+                             pessoal=per_class.get("pessoal", 0), trabalho=per_class.get("trabalho", 0)),
+        )
+
+
+def _class_counts(s: Session, base: Select[Attachment, Email]) -> dict[str, int]:
+    grouped = base.with_only_columns(Attachment.doc_class, func.count(), maintain_column_froms=True)
+    return {c: n for c, n in s.execute(grouped.group_by(Attachment.doc_class)) if c}
 
 
 @router.post("/{attachment_id}/link")

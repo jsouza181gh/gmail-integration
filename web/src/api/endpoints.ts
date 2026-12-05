@@ -46,13 +46,14 @@ export interface EmailFilters {
   category?: string
   relevant?: boolean
   q?: string
-  before?: string
+  offset?: number
   limit?: number
 }
 export const listEmails = (p: EmailFilters = {}) =>
   request('GET', '/api/emails', { query: { ...p }, schema: s.EmailPage })
-export const relevantEmails = () =>
-  request('GET', '/api/emails/relevant', { schema: z.array(s.EmailListItem) })
+export type RelevantFilter = 'all' | 'deadline' | 'document'
+export const relevantEmails = (p: { filter?: RelevantFilter; offset?: number; limit?: number } = {}) =>
+  request('GET', '/api/emails/relevant', { query: { ...p }, schema: s.RelevantPage })
 export const emailDetail = (id: string) =>
   request('GET', `/api/emails/${enc(id)}`, { schema: s.EmailDetail })
 export const reclassify = (id: string, category: string, comment?: string) =>
@@ -85,11 +86,12 @@ export interface DocumentFilters {
   type?: string
   q?: string
   status?: string
-  before_id?: number
+  skip_reason?: string
+  offset?: number
   limit?: number
 }
 export const listDocuments = (p: DocumentFilters = {}) =>
-  request('GET', '/api/documents', { query: { ...p }, schema: z.array(s.DocumentOut) })
+  request('GET', '/api/documents', { query: { ...p }, schema: s.DocumentPage })
 export const documentLink = (id: number) =>
   request('POST', `/api/documents/${id}/link`, { schema: s.DocumentLink })
 
@@ -101,8 +103,8 @@ export const backfillPause = () => request('POST', '/api/backfill/pause', { sche
 export const backfillTurbo = (on: boolean) =>
   request('POST', '/api/backfill/turbo', { body: { on }, schema: s.BackfillStatus })
 export const backfillResume = () => request('POST', '/api/backfill/resume', { schema: s.BackfillStatus })
-export const runs = (p: { trigger?: string; status?: string; limit?: number } = {}) =>
-  request('GET', '/api/runs', { query: { ...p }, schema: z.array(s.Run) })
+export const runs = (p: { trigger?: string; status?: string; offset?: number; limit?: number } = {}) =>
+  request('GET', '/api/runs', { query: { ...p }, schema: s.RunPage })
 export const runDetail = (id: number) => request('GET', `/api/runs/${id}`, { schema: s.RunDetail })
 export const jobs = (limit = 50) => request('GET', '/api/jobs', { query: { limit }, schema: s.JobsOut })
 export const requeueJob = (id: number) => request('POST', `/api/jobs/${id}/requeue`)
@@ -146,12 +148,12 @@ export const deactivateKb = (id: number) => request('DELETE', `/api/agent/kb/${i
 export const agentSettings = () => request('GET', '/api/agent/settings', { schema: s.AgentSettings })
 export const setAgentSettings = (llm_mode: 'free' | 'fast' | null) =>
   request('PUT', '/api/agent/settings', { body: { llm_mode } })
-export const audit = (limit = 200) =>
-  request('GET', '/api/agent/audit', { query: { limit }, schema: z.array(s.Audit) })
+export const audit = (p: { offset?: number; limit?: number } = {}) =>
+  request('GET', '/api/agent/audit', { query: { ...p }, schema: s.AuditPage })
 
 // --- security -----------------------------------------------------------
-export const securityEvents = (kind?: string) =>
-  request('GET', '/api/security/events', { query: { kind }, schema: z.array(s.SecurityEvent) })
+export const securityEvents = (p: { kind?: string; offset?: number; limit?: number } = {}) =>
+  request('GET', '/api/security/events', { query: { ...p }, schema: s.SecurityEventPage })
 export const securityBlocks = () => request('GET', '/api/security/blocks', { schema: s.BlocksOut })
 // --- gmail ----------------------------------------------------------------
 export const gmailStatus = () => request('GET', '/api/gmail/status', { schema: s.GmailStatus })
@@ -216,8 +218,8 @@ export const createInvite = (email: string) =>
   request('POST', '/api/admin/invites', { body: { email }, schema: s.InviteCreated })
 export const revokeInvite = (id: number) => request('DELETE', `/api/admin/invites/${id}`)
 export const resetTotp = (userId: number) => request('POST', `/api/admin/users/${userId}/reset-2fa`)
-export const platformEvents = () =>
-  request('GET', '/api/admin/security/events', { schema: z.array(s.SecurityEvent) })
+export const platformEvents = (p: { offset?: number; limit?: number } = {}) =>
+  request('GET', '/api/admin/security/events', { query: { ...p }, schema: s.SecurityEventPage })
 // --- account (leaving) --------------------------------------------------
 export const account = () => request('GET', '/api/account', { schema: s.AccountInfo })
 export const disconnectGmail = () => request('POST', '/api/account/disconnect')

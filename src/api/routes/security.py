@@ -7,8 +7,10 @@ operational view of platform events lives in /api/admin/security/events.
 from datetime import datetime
 
 from fastapi import APIRouter, Depends, Query, Request
-from sqlalchemy import select
+from sqlalchemy import Select, select
+from sqlalchemy.orm import Session
 
+from src.api import paging
 from src.api.deps import get_deps, require_user
 from src.db.models import Notification, SecurityEvent, User
 from src.llm.types import Schema
@@ -49,17 +51,24 @@ class NotificationOut(Schema):
 def events(
     request: Request,
     kind: str | None = None,
-    limit: int = Query(200, ge=1, le=1000),
+    offset: int = Query(0, ge=0),
+    limit: int = Query(paging.PAGE_SIZE, ge=1, le=paging.PAGE_MAX),
     user_id: int = Depends(require_user),
-) -> list[EventOut]:
+) -> paging.Page[EventOut]:
     stmt = select(SecurityEvent).where(SecurityEvent.user_id == user_id)
     if kind:
         stmt = stmt.where(SecurityEvent.kind == kind)
     with get_deps(request).sf() as s:
-        return [
-            EventOut(id=e.id, kind=e.kind, ip=e.ip, detail=e.detail, created_at=e.created_at)
-            for e in s.scalars(stmt.order_by(SecurityEvent.id.desc()).limit(limit))
-        ]
+        return event_page(s, stmt, offset, limit)
+
+
+def event_page(s: Session, stmt: Select[SecurityEvent], offset: int, limit: int) -> paging.Page[EventOut]:
+    rows, total = paging.fetch_rows(s, stmt.order_by(SecurityEvent.id.desc()), offset, limit)
+    return paging.Page[EventOut](
+        items=[EventOut(id=e.id, kind=e.kind, ip=e.ip, detail=e.detail, created_at=e.created_at)
+               for (e,) in rows],
+        total=total,
+    )
 
 
 @router.get("/security/blocks")

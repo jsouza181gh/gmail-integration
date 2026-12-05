@@ -1,16 +1,19 @@
-import { useQuery } from '@tanstack/react-query'
+import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { useRef, useState } from 'react'
 import { listDocuments } from '../api/endpoints'
 import { ApiError } from '../api/errors'
 import type { DocumentOut } from '../api/schemas'
+import { useDebounced } from '../lib/debounce'
 import { downloadDocument } from '../lib/download'
 import { dueLabel, formatDate, formatMoney } from '../lib/format'
 import { useHotkey } from '../lib/hotkeys'
+import { PAGE_SIZE, usePage } from '../lib/paging'
 import { Badge } from '../ui/Badge'
 import { Chip } from '../ui/Chip'
 import { Empty } from '../ui/Empty'
 import { Icon } from '../ui/Icon'
 import { Page, PageHead } from '../ui/Page'
+import { Pagination } from '../ui/Pagination'
 import { useToast } from '../ui/Toast'
 
 type ClassFilter = 'todos' | 'fiscal' | 'pessoal' | 'trabalho'
@@ -22,15 +25,7 @@ const CLASSES: Array<[ClassFilter, string]> = [
   ['trabalho', 'Trabalho'],
 ]
 
-const LIMIT = 500
-
 const titleOf = (d: DocumentOut): string => d.title?.trim() || d.filename
-
-function matchesText(d: DocumentOut, text: string): boolean {
-  if (!text) return true
-  const hay = [d.title, d.issuer, d.filename].filter(Boolean).join(' ').toLowerCase()
-  return hay.includes(text.toLowerCase())
-}
 
 export default function Documentos() {
   const toast = useToast()
@@ -39,18 +34,32 @@ export default function Documentos() {
   const [text, setText] = useState('')
   const [now] = useState(() => new Date())
 
-  const done = useQuery({ queryKey: ['documents', 'done'], queryFn: () => listDocuments({ limit: LIMIT }) })
-  const skipped = useQuery({
-    queryKey: ['documents', 'skipped'],
-    queryFn: () => listDocuments({ status: 'skipped', limit: LIMIT }),
+  const q = useDebounced(text.trim(), 300)
+  const [page, setPage] = usePage(`${cls}|${q}`)
+
+  const done = useQuery({
+    queryKey: ['documents', 'done', { cls, q, page }],
+    queryFn: () =>
+      listDocuments({
+        class: cls === 'todos' ? undefined : cls,
+        q: q || undefined,
+        offset: (page - 1) * PAGE_SIZE,
+        limit: PAGE_SIZE,
+      }),
+    placeholderData: keepPreviousData,
+  })
+  const encryptedQ = useQuery({
+    queryKey: ['documents', 'encrypted'],
+    queryFn: () => listDocuments({ status: 'skipped', skip_reason: 'encrypted', limit: 1 }),
   })
 
   useHotkey('/', () => searchRef.current?.focus())
 
-  const all = done.data ?? []
-  const count = (k: ClassFilter) => all.filter((d) => k === 'todos' || d.doc_class === k).length
-  const visible = all.filter((d) => (cls === 'todos' || d.doc_class === cls) && matchesText(d, text.trim()))
-  const encrypted = (skipped.data ?? []).filter((d) => d.skip_reason === 'encrypted').length
+  const counts = done.data?.counts
+  const count = (k: ClassFilter): number => (counts ? (k === 'todos' ? counts.all : counts[k]) : 0)
+  const visible = done.data?.items ?? []
+  const nothingIndexed = done.isSuccess && counts?.all === 0 && !q
+  const encrypted = encryptedQ.data?.total ?? 0
 
   const copy = async (code: string) => {
     try {
@@ -102,8 +111,8 @@ export default function Documentos() {
       </div>
 
       {done.isError ? <Empty text="Não foi possível carregar os documentos." /> : null}
-      {done.isSuccess && all.length === 0 ? <Empty text="Nenhum documento indexado ainda." /> : null}
-      {done.isSuccess && all.length > 0 && visible.length === 0 ? (
+      {nothingIndexed ? <Empty text="Nenhum documento indexado ainda." /> : null}
+      {done.isSuccess && !nothingIndexed && visible.length === 0 ? (
         <Empty text="Nenhum documento com esse filtro." />
       ) : null}
 
@@ -170,6 +179,7 @@ export default function Documentos() {
           </ul>
         </section>
       ) : null}
+      <Pagination page={page} total={done.data?.total ?? 0} onPage={setPage} label="Páginas de documentos" />
 
       {encrypted > 0 ? (
         <p className="warn-line">

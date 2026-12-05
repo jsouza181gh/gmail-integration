@@ -80,4 +80,5 @@ def test_settings_and_gateway_mode_source(api: Api) -> None:
     assert source() == "fast"
     RuntimeSettings(api.sf).set_llm_mode("free")
     assert source() == "free"
-    assert c.get("/api/agent/audit").json()[0]["entity"] == "settings"
+    audit_page = c.get("/api/agent/audit").json()
+    assert audit_page["items"][0]["entity"] == "settings" and audit_page["total"] >= 1

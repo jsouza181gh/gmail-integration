@@ -6,7 +6,7 @@ import type { BlocksOut, GmailStatus, Notification, SecurityEvent, Session } fro
 import { navigateTo } from '../src/lib/nav'
 import { blocks, notification, securityEvent, session } from './fixtures'
 import { server } from './server'
-import { json, noContent, renderApp, signedIn } from './render'
+import { json, noContent, renderApp, signedIn, paged } from './render'
 
 vi.mock('../src/lib/nav', () => ({ navigateTo: vi.fn() }))
 
@@ -40,7 +40,7 @@ function load(d: Data = {}) {
     http.get('/api/security/blocks', () => json(d.blocks ?? blocks)),
     http.get('/api/security/events', ({ request }) => {
       kinds.push(new URL(request.url).searchParams.get('kind'))
-      return json(d.events ?? [securityEvent])
+      return json(paged(d.events ?? [securityEvent], request) as never)
     }),
     http.get('/api/notifications', () => json(d.notifications ?? [notification])),
     http.get('/api/gmail/status', () => json(d.gmail ?? gmailOk)),

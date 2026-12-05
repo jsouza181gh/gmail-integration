@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { useSearchParams } from 'react-router'
 import * as api from '../api/endpoints'
@@ -19,6 +19,8 @@ import { Icon, type IconName } from '../ui/Icon'
 import { Page, PageHead } from '../ui/Page'
 import { Progress } from '../ui/Progress'
 import { useToast } from '../ui/Toast'
+import { PAGE_SIZE, usePage } from '../lib/paging'
+import { Pagination } from '../ui/Pagination'
 
 const plural = (n: number, one: string, many: string): string => `${formatInt(n)} ${n === 1 ? one : many}`
 const failure = (err: unknown, fallback: string): string => (err instanceof ApiError ? err.detail : fallback)
@@ -57,7 +59,12 @@ export default function Execucoes() {
   const backfill = useBackfill({ poll: true })
   const jobs = useQuery({ queryKey: ['jobs'], queryFn: () => api.jobs() })
   const usage = useQuery({ queryKey: ['usage', 7], queryFn: () => api.usage(7) })
-  const runs = useQuery({ queryKey: ['runs'], queryFn: () => api.runs({ limit: 30 }) })
+  const [runsPage, setRunsPage] = usePage(null)
+  const runs = useQuery({
+    queryKey: ['runs', runsPage],
+    queryFn: () => api.runs({ offset: (runsPage - 1) * PAGE_SIZE, limit: PAGE_SIZE }),
+    placeholderData: keepPreviousData,
+  })
   const detail = useQuery({
     queryKey: ['run', runId],
     queryFn: () => api.runDetail(runId ?? 0),
@@ -137,10 +144,10 @@ export default function Execucoes() {
                   .map(([kind, c]) => (
                     <tr key={kind}>
                       <td>{kind}</td>
-                      <td className="ia-num">{c.queued}</td>
-                      <td className="ia-num">{c.running}</td>
-                      <td className="ia-num">{c.done}</td>
-                      <td className="ia-num">{c.dead}</td>
+                      <td className="ia-num" data-label="Na fila">{c.queued}</td>
+                      <td className="ia-num" data-label="Rodando">{c.running}</td>
+                      <td className="ia-num" data-label="Feitos">{c.done}</td>
+                      <td className="ia-num" data-label="Mortos">{c.dead}</td>
                     </tr>
                   ))}
               </tbody>
@@ -203,11 +210,12 @@ export default function Execucoes() {
             <h2 className="h-heading">Execuções do agente</h2>
             <span className="t-small ia-subtle">por que ele sugeriu isso?</span>
           </div>
-          {runs.isSuccess && runs.data.length === 0 ? <Empty text="Nenhuma execução ainda." /> : null}
+          {runs.isSuccess && runs.data.total === 0 ? <Empty text="Nenhuma execução ainda." /> : null}
           {runs.isError ? <Empty text="Não foi possível carregar as execuções." /> : null}
-          {runs.data?.map((r) => (
+          {runs.data?.items.map((r) => (
             <RunRow key={r.id} run={r} selected={r.id === runId} onOpen={() => setParams({ run: String(r.id) })} />
           ))}
+          <Pagination page={runsPage} total={runs.data?.total ?? 0} onPage={setRunsPage} label="Páginas de execuções" />
           {runId !== null ? (
             <section className="ia-card" style={{ background: 'var(--surface)', display: 'grid', gap: 10 }} aria-label={`Passos do run #${runId}`}>
               <span className="ia-label">{`Run #${runId}, passos`}</span>

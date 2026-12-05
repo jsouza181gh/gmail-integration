@@ -34,7 +34,7 @@ function load(opts: Loaders = {}) {
   server.use(
     http.get('/api/categories', () => json(taxonomy)),
     http.get('/api/emails', ({ request }) =>
-      json((opts.emails?.(new URL(request.url)) ?? { items: [emailItem, second], next_before: null }) as never),
+      json((opts.emails?.(new URL(request.url)) ?? { items: [emailItem, second], total: 2 }) as never),
     ),
     http.get('/api/emails/:id', ({ params }) => {
       const base = (opts.detail ?? emailDetail) as typeof emailDetail
@@ -55,7 +55,7 @@ test('opens_first_email_by_default_and_switches_on_click', async () => {
 
 test('category_chip_and_relevant_chip_refetch_with_params', async () => {
   const urls: URL[] = []
-  load({ emails: (u) => (urls.push(u), { items: [emailItem], next_before: null }) })
+  load({ emails: (u) => (urls.push(u), { items: [emailItem], total: 1 }) })
   const user = userEvent.setup()
   renderApp('/caixa')
   await user.click(await screen.findByRole('button', { name: 'Finanças' }))
@@ -64,27 +64,32 @@ test('category_chip_and_relevant_chip_refetch_with_params', async () => {
   await waitFor(() => expect(urls.some((u) => u.searchParams.get('relevant') === 'true')).toBe(true))
 })
 
-test('load_more_sends_cursor_and_appends', async () => {
+test('pages_of_ten_with_offset_and_back_to_page_one_on_filter', async () => {
   const urls: URL[] = []
+  const many = Array.from({ length: 12 }, (_, i) => ({ ...second, id: `m${i}`, subject: `Mensagem ${i + 1}` }))
   load({
     emails: (u) => {
       urls.push(u)
-      return u.searchParams.get('before')
-        ? { items: [{ ...second, id: 'e10', subject: 'Mais antigo' }], next_before: null }
-        : { items: [emailItem], next_before: 'cursor-1' }
+      const offset = Number(u.searchParams.get('offset') ?? 0)
+      return { items: many.slice(offset, offset + 10), total: many.length }
     },
   })
   const user = userEvent.setup()
   renderApp('/caixa')
-  await user.click(await screen.findByRole('button', { name: 'Carregar mais' }))
-  expect(await screen.findByRole('link', { name: /Mais antigo/ })).toBeInTheDocument()
-  expect(urls.at(-1)?.searchParams.get('before')).toBe('cursor-1')
+  expect(await screen.findByText('Mensagem 1')).toBeInTheDocument()
   expect(screen.queryByRole('button', { name: 'Carregar mais' })).not.toBeInTheDocument()
+  expect(urls.at(-1)?.searchParams.get('limit')).toBe('10')
+  await user.click(screen.getByRole('button', { name: 'Próxima página' }))
+  expect(await screen.findByText('Mensagem 12')).toBeInTheDocument()
+  expect(screen.getByText('Página 2 de 2')).toBeInTheDocument()
+  expect(urls.at(-1)?.searchParams.get('offset')).toBe('10')
+  await user.click(screen.getByRole('button', { name: 'Finanças' }))
+  await waitFor(() => expect(urls.at(-1)?.searchParams.get('offset')).toBe('0'))
 })
 
 test('search_is_debounced_and_sent_as_q', async () => {
   const urls: URL[] = []
-  load({ emails: (u) => (urls.push(u), { items: [emailItem], next_before: null }) })
+  load({ emails: (u) => (urls.push(u), { items: [emailItem], total: 1 }) })
   const user = userEvent.setup()
   renderApp('/caixa')
   await user.type(await screen.findByRole('searchbox', { name: 'Buscar na caixa' }), 'luz')
@@ -177,7 +182,7 @@ test('missing_body_has_placeholder', async () => {
 })
 
 test('empty_mailbox_shows_empty_state', async () => {
-  load({ emails: () => ({ items: [], next_before: null }) })
+  load({ emails: () => ({ items: [], total: 0 }) })
   renderApp('/caixa')
   expect(await screen.findByText('Nenhum e-mail encontrado.')).toBeInTheDocument()
 })

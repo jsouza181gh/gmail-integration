@@ -17,6 +17,8 @@ import { Empty } from '../ui/Empty'
 import { Icon } from '../ui/Icon'
 import { Page, PageHead } from '../ui/Page'
 import { useToast } from '../ui/Toast'
+import { PAGE_SIZE, usePaged } from '../lib/paging'
+import { Pagination } from '../ui/Pagination'
 
 type Verb = 'approve' | 'reject'
 
@@ -200,6 +202,7 @@ function GroupCard({
   const allOn = ids.every((id) => selected.has(id))
   const info = g.kind ? actionKind(g.kind) : null
   const important = g.items.filter((a: Action) => a.has_important_attachment).length
+  const pg = usePaged(g.items, g.key)
 
   return (
     <section className="ia-card group-card" aria-label={g.title}>
@@ -239,7 +242,7 @@ function GroupCard({
         </p>
       ) : null}
       <div style={{ padding: 6, display: 'flex', flexDirection: 'column', gap: 2 }}>
-        {g.items.map((a) => (
+        {pg.slice.map((a) => (
           <div key={a.id} className="ia-row group-card__item">
             <Check checked={selected.has(a.id)} onChange={() => onToggle([a.id], !selected.has(a.id))} label={`Selecionar ${subjectOf(a)}`} />
             <span style={{ display: 'flex', flexDirection: 'column', minWidth: 0 }}>
@@ -260,6 +263,11 @@ function GroupCard({
           </div>
         ))}
       </div>
+      {pg.total > PAGE_SIZE ? (
+        <div className="group-card__pager">
+          <Pagination page={pg.page} total={pg.total} onPage={pg.setPage} label={`Páginas de ${g.title}`} />
+        </div>
+      ) : null}
     </section>
   )
 }

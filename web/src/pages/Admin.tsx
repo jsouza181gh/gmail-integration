@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState, type FormEvent } from 'react'
 import { Navigate } from 'react-router'
 import * as api from '../api/endpoints'
@@ -12,6 +12,8 @@ import { Empty } from '../ui/Empty'
 import { Icon } from '../ui/Icon'
 import { Page, PageHead } from '../ui/Page'
 import { useToast } from '../ui/Toast'
+import { PAGE_SIZE, usePage, usePaged } from '../lib/paging'
+import { Pagination } from '../ui/Pagination'
 
 const message = (err: unknown, fallback: string): string => (err instanceof ApiError ? err.detail : fallback)
 
@@ -43,6 +45,7 @@ function InvitesCard() {
   const [email, setEmail] = useState('')
   const [link, setLink] = useState<string | null>(null)
   const invites = useQuery({ queryKey: ['admin-invites'], queryFn: api.adminInvites })
+  const invitesPg = usePaged(invites.data ?? [])
   const refresh = () => qc.invalidateQueries({ queryKey: ['admin-invites'] })
 
   const create = useMutation({
@@ -117,7 +120,7 @@ function InvitesCard() {
       {invites.isSuccess && invites.data.length === 0 ? (
         <p className="t-small ia-muted" style={{ margin: 0 }}>Nenhum convite ainda.</p>
       ) : null}
-      {invites.data?.map((i) => (
+      {invitesPg.slice.map((i) => (
         <div key={i.id} className="spread t-small">
           <span className="row" style={{ minWidth: 0 }}>
             <span style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>{i.email}</span>
@@ -136,6 +139,7 @@ function InvitesCard() {
           ) : null}
         </div>
       ))}
+      <Pagination page={invitesPg.page} total={invitesPg.total} onPage={invitesPg.setPage} label="Páginas de convites" />
     </section>
   )
 }
@@ -172,6 +176,7 @@ function ResetButton({ account }: { account: AdminAccount }) {
 
 function AccountsCard() {
   const accounts = useQuery({ queryKey: ['admin-accounts'], queryFn: api.adminAccounts, refetchInterval: 30_000 })
+  const accountsPg = usePaged(accounts.data ?? [])
   return (
     <section className="ia-card stack" aria-label="Contas">
       <h2 className="h-heading">Contas</h2>
@@ -194,7 +199,7 @@ function AccountsCard() {
               </tr>
             </thead>
             <tbody>
-              {accounts.data.map((a) => {
+              {accountsPg.slice.map((a) => {
                 const st = STATUS[a.status] ?? { label: a.status, tone: 'neutral' as const }
                 return (
                   <tr key={a.user_id}>
@@ -202,14 +207,14 @@ function AccountsCard() {
                       {a.email}
                       {a.role === 'admin' ? <> <Badge>admin</Badge></> : null}
                     </td>
-                    <td><Badge tone={st.tone}>{st.label}</Badge></td>
-                    <td className="ia-num">{a.last_sync_at ? formatDateTime(a.last_sync_at) : '—'}</td>
-                    <td>{a.error_kind ? <Badge tone="warning">{ERROR_KIND[a.error_kind]}</Badge> : '—'}</td>
-                    <td className="ia-num">
+                    <td data-label="Gmail"><Badge tone={st.tone}>{st.label}</Badge></td>
+                    <td className="ia-num" data-label="Último sync">{a.last_sync_at ? formatDateTime(a.last_sync_at) : '—'}</td>
+                    <td data-label="Erro">{a.error_kind ? <Badge tone="warning">{ERROR_KIND[a.error_kind]}</Badge> : '—'}</td>
+                    <td className="ia-num" data-label="Fila">
                       {a.queue_depth}
                       {a.dead_jobs > 0 ? <> <Badge tone="danger">{`${a.dead_jobs} com falha`}</Badge></> : null}
                     </td>
-                    <td>
+                    <td data-label="Chave">
                       {a.key_ok === null ? <Badge tone="warning">sem chave</Badge> : a.key_ok ? <Badge tone="accent">ok</Badge> : <Badge tone="danger">inválida</Badge>}
                     </td>
                     <td><ResetButton account={a} /></td>
@@ -220,34 +225,40 @@ function AccountsCard() {
           </table>
         </div>
       ) : null}
+      <Pagination page={accountsPg.page} total={accountsPg.total} onPage={accountsPg.setPage} label="Páginas de contas" />
     </section>
   )
 }
 
 function PlatformEventsCard() {
-  const events = useQuery({ queryKey: ['admin-events'], queryFn: api.platformEvents })
+  const [page, setPage] = usePage(null)
+  const events = useQuery({
+    queryKey: ['admin-events', page],
+    queryFn: () => api.platformEvents({ offset: (page - 1) * PAGE_SIZE, limit: PAGE_SIZE }),
+    placeholderData: keepPreviousData,
+  })
   return (
     <section className="ia-card stack" aria-label="Eventos da plataforma">
       <h2 className="h-heading">Eventos da plataforma</h2>
       <p className="t-small ia-muted" style={{ margin: 0 }}>
         Bloqueios de IP e travas de login. Para desbloquear, use o terminal no servidor.
       </p>
-      {events.isSuccess && events.data.length === 0 ? <p className="t-small ia-muted" style={{ margin: 0 }}>Nenhum evento.</p> : null}
-      {events.data && events.data.length > 0 ? (
+      {events.isSuccess && events.data.total === 0 ? <p className="t-small ia-muted" style={{ margin: 0 }}>Nenhum evento.</p> : null}
+      {events.data && events.data.items.length > 0 ? (
         <div className="tablebox">
           <table className="table">
             <thead>
               <tr><th>Quando</th><th>Evento</th><th>IP</th><th>Detalhe</th></tr>
             </thead>
             <tbody>
-              {events.data.map((e) => {
+              {events.data.items.map((e) => {
                 const info = securityKind(e.kind)
                 return (
                   <tr key={e.id}>
                     <td className="ia-num">{formatDateTime(e.created_at)}</td>
-                    <td><Badge tone={info.tone} icon={info.icon}>{info.label}</Badge></td>
-                    <td className="ia-num">{e.ip ?? '—'}</td>
-                    <td className="ia-muted">{e.detail || '—'}</td>
+                    <td data-label="Evento"><Badge tone={info.tone} icon={info.icon}>{info.label}</Badge></td>
+                    <td className="ia-num" data-label="IP">{e.ip ?? '—'}</td>
+                    <td className="ia-muted" data-label="Detalhe">{e.detail || '—'}</td>
                   </tr>
                 )
               })}
@@ -255,6 +266,7 @@ function PlatformEventsCard() {
           </table>
         </div>
       ) : null}
+      <Pagination page={page} total={events.data?.total ?? 0} onPage={setPage} label="Páginas de eventos da plataforma" />
     </section>
   )
 }

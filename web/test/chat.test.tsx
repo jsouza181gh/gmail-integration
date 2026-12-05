@@ -139,7 +139,7 @@ test('regras_shows_unless_document', async () => {
   server.use(
     http.get('/api/agent/rules', () => json([{ ...rule, unless_document: true }])),
     http.get('/api/categories', () => HttpResponse.json({ set_id: 1, version: 1, categories: [], flags: [] })),
-    http.get('/api/agent/audit', () => json([])),
+    http.get('/api/agent/audit', () => json({ items: [], total: 0 })),
   )
   renderApp('/agente?aba=regras')
   expect(await screen.findByText(/exceto com documento/)).toBeInTheDocument()

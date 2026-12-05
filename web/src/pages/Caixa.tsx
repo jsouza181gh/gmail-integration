@@ -1,4 +1,4 @@
-import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { Link, useParams } from 'react-router'
 import { approve, categories, emailDetail, listEmails, reclassify, reject } from '../api/endpoints'
@@ -17,12 +17,14 @@ import {
   subjectOf,
 } from '../lib/format'
 import { useHotkey } from '../lib/hotkeys'
+import { PAGE_SIZE, usePage } from '../lib/paging'
 import { actionKind } from '../lib/labels'
 import { Badge } from '../ui/Badge'
 import { Chip } from '../ui/Chip'
 import { Empty } from '../ui/Empty'
 import { Icon } from '../ui/Icon'
 import { Page, PageHead } from '../ui/Page'
+import { Pagination } from '../ui/Pagination'
 import { EmailRow } from '../ui/Row'
 import { useToast } from '../ui/Toast'
 
@@ -37,21 +39,21 @@ export default function Caixa() {
   const [now] = useState(() => new Date())
 
   const taxonomy = useQuery({ queryKey: ['categories'], queryFn: categories })
-  const list = useInfiniteQuery({
-    queryKey: ['emails', 'list', { category, onlyRelevant, q }],
-    queryFn: ({ pageParam }) =>
+  const [page, setPage] = usePage(`${category ?? ''}|${onlyRelevant}|${q}`)
+  const list = useQuery({
+    queryKey: ['emails', 'list', { category, onlyRelevant, q, page }],
+    queryFn: () =>
       listEmails({
         category,
         relevant: onlyRelevant ? true : undefined,
         q: q || undefined,
-        before: pageParam,
-        limit: 50,
+        offset: (page - 1) * PAGE_SIZE,
+        limit: PAGE_SIZE,
       }),
-    initialPageParam: undefined as string | undefined,
-    getNextPageParam: (last) => last.next_before ?? undefined,
+    placeholderData: keepPreviousData,
   })
 
-  const items = list.data?.pages.flatMap((p) => p.items) ?? []
+  const items = list.data?.items ?? []
   const selectedId = emailId ?? items[0]?.id
 
   return (
@@ -117,16 +119,10 @@ export default function Caixa() {
             ))}
             {list.isSuccess && items.length === 0 ? <Empty text="Nenhum e-mail encontrado." /> : null}
             {list.isError ? <Empty text="Não foi possível carregar a caixa." /> : null}
-            {list.hasNextPage ? (
-              <button
-                type="button"
-                className="ia-btn ia-btn--ghost"
-                style={{ margin: 6 }}
-                disabled={list.isFetchingNextPage}
-                onClick={() => void list.fetchNextPage()}
-              >
-                Carregar mais
-              </button>
+            {(list.data?.total ?? 0) > PAGE_SIZE ? (
+              <div className="pager-pad">
+                <Pagination page={page} total={list.data?.total ?? 0} onPage={setPage} compact label="Páginas da caixa" />
+              </div>
             ) : null}
           </section>
 

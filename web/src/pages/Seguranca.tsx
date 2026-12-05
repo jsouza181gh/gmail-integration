@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
 import { useSearchParams } from 'react-router'
 import * as api from '../api/endpoints'
@@ -13,6 +13,8 @@ import { Empty } from '../ui/Empty'
 import { Icon } from '../ui/Icon'
 import { Page, PageHead } from '../ui/Page'
 import { useToast } from '../ui/Toast'
+import { PAGE_SIZE, usePage, usePaged } from '../lib/paging'
+import { Pagination } from '../ui/Pagination'
 
 const DAY_MS = 86_400_000
 
@@ -113,8 +115,16 @@ export default function Seguranca() {
   const sessions = useQuery({ queryKey: ['sessions'], queryFn: api.sessions })
   // IP blocks are platform-wide: only the admin sees them
   const blocks = useQuery({ queryKey: ['blocks'], queryFn: api.securityBlocks, enabled: admin })
-  const events = useQuery({ queryKey: ['security-events', kind], queryFn: () => api.securityEvents(kind || undefined) })
+  const [eventsPage, setEventsPage] = usePage(kind)
+  const events = useQuery({
+    queryKey: ['security-events', kind, eventsPage],
+    queryFn: () =>
+      api.securityEvents({ kind: kind || undefined, offset: (eventsPage - 1) * PAGE_SIZE, limit: PAGE_SIZE }),
+    placeholderData: keepPreviousData,
+  })
   const notifications = useQuery({ queryKey: ['notifications'], queryFn: api.notifications })
+  const sessionsPg = usePaged(sessions.data ?? [])
+  const alertsPg = usePaged(notifications.data ?? [])
 
   const revoke = useMutation({
     mutationFn: api.revokeSession,
@@ -155,7 +165,7 @@ export default function Seguranca() {
             {sessions.isSuccess && sessions.data.length === 0 ? (
               <p className="t-small ia-muted" style={{ margin: 0 }}>Nenhuma sessão ativa.</p>
             ) : null}
-            {sessions.data?.map((s) => (
+            {sessionsPg.slice.map((s) => (
               <div key={s.family_id} className="ia-row" style={{ gridTemplateColumns: 'auto 1fr auto', alignItems: 'center', cursor: 'default' }}>
                 <Icon name={isPhone(s.user_agent) ? 'smartphone' : 'monitor'} size={18} />
                 <span style={{ display: 'flex', flexDirection: 'column', minWidth: 0 }}>
@@ -180,6 +190,7 @@ export default function Seguranca() {
                 )}
               </div>
             ))}
+            <Pagination page={sessionsPg.page} total={sessionsPg.total} onPage={sessionsPg.setPage} compact label="Páginas de sessões" />
           </section>
 
           {admin ? (
@@ -212,7 +223,7 @@ export default function Seguranca() {
             {notifications.isSuccess && notifications.data.length === 0 ? (
               <p className="t-small ia-muted" style={{ margin: 0 }}>Nenhum alerta enviado.</p>
             ) : null}
-            {notifications.data?.map((n) => (
+            {alertsPg.slice.map((n) => (
               <div key={n.id} className="row t-small">
                 <span style={{ color: 'var(--info)' }}><Icon name="mail" /></span>
                 <span>{n.subject}</span>
@@ -222,6 +233,7 @@ export default function Seguranca() {
                 </span>
               </div>
             ))}
+            <Pagination page={alertsPg.page} total={alertsPg.total} onPage={alertsPg.setPage} compact label="Páginas de alertas" />
           </section>
         </div>
 
@@ -238,9 +250,9 @@ export default function Seguranca() {
               <Icon name="chevrondown" />
             </label>
           </div>
-          {events.isSuccess && events.data.length === 0 ? <Empty text="Nenhum evento registrado." /> : null}
+          {events.isSuccess && events.data.total === 0 ? <Empty text="Nenhum evento registrado." /> : null}
           {events.isError ? <Empty text="Não foi possível carregar os eventos." /> : null}
-          {events.data && events.data.length > 0 ? (
+          {events.data && events.data.items.length > 0 ? (
             <div className="tablebox">
               <table className="table">
                 <thead>
@@ -252,16 +264,16 @@ export default function Seguranca() {
                   </tr>
                 </thead>
                 <tbody>
-                  {events.data.map((e) => {
+                  {events.data.items.map((e) => {
                     const info = securityKind(e.kind)
                     return (
                       <tr key={e.id}>
                         <td className="ia-num">{formatDateTime(e.created_at)}</td>
-                        <td>
+                        <td data-label="Evento">
                           <Badge tone={info.tone} icon={info.icon}>{info.label}</Badge>
                         </td>
-                        <td className="ia-num">{e.ip ?? '—'}</td>
-                        <td className="ia-muted">{e.detail || '—'}</td>
+                        <td className="ia-num" data-label="IP">{e.ip ?? '—'}</td>
+                        <td className="ia-muted" data-label="Detalhe">{e.detail || '—'}</td>
                       </tr>
                     )
                   })}
@@ -269,6 +281,7 @@ export default function Seguranca() {
               </table>
             </div>
           ) : null}
+          <Pagination page={eventsPage} total={events.data?.total ?? 0} onPage={setEventsPage} label="Páginas de eventos" />
         </section>
       </div>
     </Page>

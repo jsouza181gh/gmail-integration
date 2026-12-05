@@ -11,7 +11,8 @@ from sqlalchemy import select
 
 from src.accounts.health import AccountHealth, account_health
 from src.api.deps import get_deps, require_admin
-from src.api.routes.security import EventOut
+from src.api import paging
+from src.api.routes.security import EventOut, event_page
 from src.db.models import Invite, SecurityEvent
 from src.llm.types import Schema
 
@@ -58,13 +59,11 @@ def revoke_invite(invite_id: int, request: Request) -> None:
 
 
 @router.get("/security/events")
-def platform_events(request: Request, limit: int = Query(200, ge=1, le=1000)) -> list[EventOut]:
+def platform_events(
+    request: Request,
+    offset: int = Query(0, ge=0),
+    limit: int = Query(paging.PAGE_SIZE, ge=1, le=paging.PAGE_MAX),
+) -> paging.Page[EventOut]:
     """IP blocks, global lock and other events that belong to no single user."""
     with get_deps(request).sf() as s:
-        return [
-            EventOut(id=e.id, kind=e.kind, ip=e.ip, detail=e.detail, created_at=e.created_at)
-            for e in s.scalars(
-                select(SecurityEvent).where(SecurityEvent.user_id.is_(None))
-                .order_by(SecurityEvent.id.desc()).limit(limit)
-            )
-        ]
+        return event_page(s, select(SecurityEvent).where(SecurityEvent.user_id.is_(None)), offset, limit)

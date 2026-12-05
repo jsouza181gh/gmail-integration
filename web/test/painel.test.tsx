@@ -7,6 +7,8 @@ import * as nav from '../src/lib/nav'
 import { json, noContent, renderApp, signedIn } from './render'
 import { server } from './server'
 
+const EMPTY_RELEVANT = { items: [], total: 0, all: 0, due_soon: 0 }
+
 const keys: KeysStatus = { configured: true, has_backfill_key: false, validated_at: '2026-11-20T10:00:00Z', last_error: null }
 const settings: Settings = {
   username: 'joao',
@@ -95,7 +97,7 @@ test('admin_link_only_for_admins', async () => {
 
 test('member_opening_admin_is_sent_home', async () => {
   signedIn([], 'member')
-  server.use(http.get('/api/emails/relevant', () => json([])))
+  server.use(http.get('/api/emails/relevant', () => json(EMPTY_RELEVANT)))
   renderApp('/admin')
   await waitFor(() => expect(screen.queryByRole('heading', { name: 'Administração' })).toBeNull())
   expect(await screen.findByRole('heading', { name: /Relevantes|Nada/i })).toBeInTheDocument()
@@ -219,7 +221,7 @@ test('member_security_page_has_no_ip_block_section_and_never_asks_for_it', async
       asked = true
       return json({ global_lock: false, ips: [] })
     }),
-    http.get('/api/security/events', () => json([])),
+    http.get('/api/security/events', () => json({ items: [], total: 0 })),
     http.get('/api/notifications', () => json([])),
   )
   renderApp('/seguranca')
@@ -248,7 +250,7 @@ function adminApi(invites: unknown[] = []) {
   server.use(
     http.get('/api/admin/accounts', () => json([account])),
     http.get('/api/admin/invites', () => json(invites)),
-    http.get('/api/admin/security/events', () => json([])),
+    http.get('/api/admin/security/events', () => json({ items: [], total: 0 })),
   )
 }
 
@@ -321,7 +323,7 @@ test('finish_screen_sends_the_backfill_choice_and_goes_home', async () => {
     }),
     http.get('/api/auth/me', () => json({ username: 'ana', onboarding_done: true })),
     http.get('/api/actions', () => json([])),
-    http.get('/api/emails/relevant', () => json([])),
+    http.get('/api/emails/relevant', () => json(EMPTY_RELEVANT)),
   )
   const user = userEvent.setup()
   renderApp('/onboarding')

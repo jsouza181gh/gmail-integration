@@ -6,7 +6,7 @@ import { navigateTo } from '../src/lib/nav'
 import type { DocumentOut } from '../src/api/schemas'
 import { document as doc, documentNulls } from './fixtures'
 import { server } from './server'
-import { json, renderApp, signedIn } from './render'
+import { json, renderApp, signedIn, paged } from './render'
 
 vi.mock('../src/lib/nav', () => ({ navigateTo: vi.fn() }))
 
@@ -27,9 +27,23 @@ beforeEach(() => vi.mocked(navigateTo).mockClear())
 function load(done: DocumentOut[] = docs, skippedDocs: DocumentOut[] = []) {
   signedIn([])
   server.use(
-    http.get('/api/documents', ({ request }) =>
-      json(new URL(request.url).searchParams.get('status') === 'skipped' ? skippedDocs : done),
-    ),
+    http.get('/api/documents', ({ request }) => {
+      // the server side of /api/documents: search, class filter, page; counts follow the search only
+      const p = new URL(request.url).searchParams
+      const zero = { all: 0, fiscal: 0, pessoal: 0, trabalho: 0 }
+      if (p.get('status') === 'skipped') {
+        const reason = p.get('skip_reason')
+        return json({ ...paged(skippedDocs.filter((d) => !reason || d.skip_reason === reason), request), counts: zero } as never)
+      }
+      const q = (p.get('q') ?? '').toLowerCase()
+      const base = done.filter((d) => !q || [d.title, d.issuer, d.filename].join(' ').toLowerCase().includes(q))
+      const cls = p.get('class')
+      const n = (c: string) => base.filter((d) => d.doc_class === c).length
+      return json({
+        ...paged(cls ? base.filter((d) => d.doc_class === cls) : base, request),
+        counts: { all: base.length, fiscal: n('fiscal'), pessoal: n('pessoal'), trabalho: n('trabalho') },
+      } as never)
+    }),
   )
 }
 
@@ -44,9 +58,9 @@ test('class_chips_show_counts_and_filter_the_list', async () => {
   expect(screen.getByRole('button', { name: 'Pessoal 1' })).toBeInTheDocument()
   expect(screen.getByRole('button', { name: 'Trabalho 1' })).toBeInTheDocument()
   await user.click(screen.getByRole('button', { name: 'Fiscal 2' }))
-  expect(rows()).toHaveLength(2)
+  await waitFor(() => expect(rows()).toHaveLength(2))
   await user.type(screen.getByRole('searchbox', { name: 'Buscar documentos' }), 'light')
-  expect(rows()).toHaveLength(1)
+  await waitFor(() => expect(rows()).toHaveLength(1))
   expect(rows()[0]).toHaveTextContent('Conta de luz de novembro')
 })
 

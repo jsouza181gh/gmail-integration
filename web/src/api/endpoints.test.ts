@@ -13,10 +13,10 @@ test('listEmails_forwards_filters_as_query', async () => {
       return HttpResponse.json(fx.emailPage)
     }),
   )
-  const page = await api.listEmails({ category: 'Finanças', relevant: true, before: 'c1' })
+  const page = await api.listEmails({ category: 'Finanças', relevant: true, offset: 10 })
   expect(page.items).toHaveLength(2)
   const q = new URL(url).searchParams
-  expect([q.get('category'), q.get('relevant'), q.get('before')]).toEqual(['Finanças', 'true', 'c1'])
+  expect([q.get('category'), q.get('relevant'), q.get('offset')]).toEqual(['Finanças', 'true', '10'])
 })
 
 test('approve_sends_ids_and_omits_empty_comment', async () => {

@@ -6,6 +6,8 @@ import { Badge } from '../../ui/Badge'
 import { Empty } from '../../ui/Empty'
 import { Icon } from '../../ui/Icon'
 import { useToast } from '../../ui/Toast'
+import { usePaged } from '../../lib/paging'
+import { Pagination } from '../../ui/Pagination'
 
 const SCOPE_LABEL: Record<string, string> = { classification: 'classificação', decision: 'decisão' }
 
@@ -43,6 +45,7 @@ export function Conhecimento() {
     if (text.trim()) add.mutate()
   }
   const active = (entries.data ?? []).filter((k) => k.active)
+  const activePg = usePaged(active)
 
   return (
     <section className="ia-card" style={{ display: 'grid', gap: 12 }} aria-label="Conhecimento">
@@ -72,7 +75,7 @@ export function Conhecimento() {
 
       {entries.isSuccess && active.length === 0 ? <Empty text="O agente ainda não aprendeu nada com você." /> : null}
       {entries.isError ? <Empty text="Não foi possível carregar o conhecimento." /> : null}
-      {active.map((k) => (
+      {activePg.slice.map((k) => (
         <div key={k.id} className="ia-row" style={{ gridTemplateColumns: '1fr auto auto', alignItems: 'center', cursor: 'default' }}>
           <span className="t-body">{k.text}</span>
           <Badge>{`${SCOPE_LABEL[k.scope] ?? k.scope}, ${k.source}`}</Badge>
@@ -87,6 +90,7 @@ export function Conhecimento() {
           </button>
         </div>
       ))}
+      <Pagination page={activePg.page} total={activePg.total} onPage={activePg.setPage} label="Páginas de conhecimento" />
     </section>
   )
 }

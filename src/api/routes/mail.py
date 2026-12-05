@@ -6,6 +6,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request
 
 from src.db.scope import email_key
 from src.api import queries
+from src.api.paging import PAGE_MAX, PAGE_SIZE
 from src.api.deps import get_deps, require_user
 from src.db.models import Email, Feedback, KbEntry
 from src.db.store import Store
@@ -47,20 +48,25 @@ def list_emails(
     category: str | None = None,
     relevant: bool | None = None,
     q: str | None = None,
-    before: str | None = None,
-    limit: int = Query(50, ge=1, le=200),
+    offset: int = Query(0, ge=0),
+    limit: int = Query(PAGE_SIZE, ge=1, le=PAGE_MAX),
 ) -> queries.EmailPage:
     with get_deps(request).sf() as s:
         return queries.list_emails(
-            s, category=category, relevant=relevant, q=q, before=before, limit=limit,
+            s, category=category, relevant=relevant, q=q, offset=offset, limit=limit,
             today=_today(request).date(),
         )
 
 
 @router.get("/emails/relevant")
-def relevant(request: Request) -> list[queries.EmailListItem]:
+def relevant(
+    request: Request,
+    filter: queries.RelevantFilter = "all",
+    offset: int = Query(0, ge=0),
+    limit: int = Query(PAGE_SIZE, ge=1, le=PAGE_MAX),
+) -> queries.RelevantPage:
     with get_deps(request).sf() as s:
-        return queries.relevant(s, _today(request).date())
+        return queries.relevant(s, _today(request).date(), filter=filter, offset=offset, limit=limit)
 
 
 @router.get("/emails/{email_id}")

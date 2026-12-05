@@ -87,7 +87,8 @@ def test_runs_detail_with_steps_and_calls(api: Api) -> None:
                       input_tokens=10, output_tokens=5, total_tokens=15, cached_input_tokens=0,
                       reasoning_tokens=0, audio_input_tokens=0, agent_run_id=7))
     runs = api.client.get("/api/runs").json()
-    assert [r["id"] for r in runs] == [7]
+    assert [r["id"] for r in runs["items"]] == [7] and runs["total"] == 1
+    assert api.client.get("/api/runs", params={"offset": 1}).json() == {"items": [], "total": 1}
     d = api.client.get("/api/runs/7").json()
     assert [st["name"] for st in d["steps"]] == ["classify_email"]
     assert d["llm_calls"][0]["total_tokens"] == 15
@@ -125,7 +126,7 @@ def test_security_lists(api: Api) -> None:
     now = api.clock()
     with api.sf.begin() as s:
         s.add(Notification(kind="job_dead", subject="x", body="y", status="sent", created_at=now))
-    kinds = [e["kind"] for e in api.client.get("/api/security/events").json()]
+    kinds = [e["kind"] for e in api.client.get("/api/security/events").json()["items"]]
     assert "login_ok" in kinds
     assert api.client.get("/api/security/blocks").json() == {"global_lock": False, "ips": []}
     assert api.client.get("/api/notifications").json()[0]["kind"] == "job_dead"

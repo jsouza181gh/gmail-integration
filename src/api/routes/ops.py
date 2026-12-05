@@ -9,7 +9,7 @@ from sqlalchemy import case, func, or_, select, update
 
 from src.agent.settings import RuntimeSettings
 from src.agent.trail import Trail
-from src.api import queries
+from src.api import paging, queries
 from src.api.deps import ApiDeps, get_deps, require_user
 from src.db.models import AgentRun, Job, LlmCall
 from src.db.rows import AgentStepRow
@@ -239,15 +239,17 @@ def runs(
     request: Request,
     trigger: str | None = None,
     status: str | None = None,
-    limit: int = Query(100, ge=1, le=500),
-) -> list[queries.RunOut]:
+    offset: int = Query(0, ge=0),
+    limit: int = Query(paging.PAGE_SIZE, ge=1, le=paging.PAGE_MAX),
+) -> paging.Page[queries.RunOut]:
     stmt = select(AgentRun)
     if trigger:
         stmt = stmt.where(AgentRun.trigger == trigger)
     if status:
         stmt = stmt.where(AgentRun.status == status)
     with get_deps(request).sf() as s:
-        return [queries.run_out(r) for r in s.scalars(stmt.order_by(AgentRun.id.desc()).limit(limit))]
+        rows, total = paging.fetch_rows(s, stmt.order_by(AgentRun.id.desc()), offset, limit)
+        return paging.Page[queries.RunOut](items=[queries.run_out(r) for (r,) in rows], total=total)
 
 
 @router.get("/runs/{run_id}")

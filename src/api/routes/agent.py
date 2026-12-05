@@ -10,6 +10,7 @@ from src.agent.policy import PolicyAdmin, PolicyRow
 from src.agent.rules import RuleAdmin
 from src.agent.settings import LlmMode, RuntimeSettings, audit
 from src.agent.types import PolicyDecision, PolicyTarget, Trigger
+from src.api import paging
 from src.api.deps import get_deps, require_user
 from src.db.models import ConfigAudit
 from src.db.rows import AgentConfigRow, RuleRow
@@ -198,11 +199,16 @@ def set_settings(body: SettingsIo, request: Request) -> None:
 
 
 @router.get("/audit")
-def audit_log(request: Request, limit: int = Query(200, ge=1, le=1000)) -> list[AuditOut]:
+def audit_log(
+    request: Request,
+    offset: int = Query(0, ge=0),
+    limit: int = Query(paging.PAGE_SIZE, ge=1, le=paging.PAGE_MAX),
+) -> paging.Page[AuditOut]:
     with get_deps(request).sf() as s:
-        return [
-            AuditOut(id=a.id, entity=a.entity, entity_id=a.entity_id, channel=a.channel,
-                     before=a.before, after=a.after, created_at=a.created_at)
-            for a in s.scalars(select(ConfigAudit).order_by(ConfigAudit.id.desc()).limit(limit))
-        ]
+        rows, total = paging.fetch_rows(s, select(ConfigAudit).order_by(ConfigAudit.id.desc()), offset, limit)
+        return paging.Page[AuditOut](
+            items=[AuditOut(id=a.id, entity=a.entity, entity_id=a.entity_id, channel=a.channel,
+                            before=a.before, after=a.after, created_at=a.created_at) for (a,) in rows],
+            total=total,
+        )
 

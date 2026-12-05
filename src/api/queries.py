@@ -4,10 +4,12 @@ Typed Pydantic outputs, built straight from SQL; nothing here writes.
 """
 from collections.abc import Sequence
 from datetime import date, datetime, timedelta
+from typing import Literal
 
 from sqlalchemy import Select, and_, func, or_, select
 from sqlalchemy.orm import Session
 
+from src.api.paging import count
 from src.db.scope import email_key
 from src.db.models import AgentRun, Attachment, Email, SuggestedAction
 from src.llm.types import Schema
@@ -32,9 +34,19 @@ class EmailListItem(Schema):
     due_soon: bool = False
 
 
+RelevantFilter = Literal["all", "deadline", "document"]
+
+
 class EmailPage(Schema):
     items: list[EmailListItem]
-    next_before: str | None  # opaque cursor: "<received_at iso>|<id>"
+    total: int
+
+
+class RelevantPage(Schema):
+    items: list[EmailListItem]
+    total: int  # rows matching the filter
+    all: int  # every relevant e-mail, whatever the filter
+    due_soon: int
 
 
 class DocumentOut(Schema):
@@ -126,17 +138,13 @@ def _items(s: Session, rows: Sequence[Email], today: date) -> list[EmailListItem
     ]
 
 
-def _cursor(e: Email) -> str:
-    return f"{e.received_at.isoformat() if e.received_at else ''}|{e.id}"
-
-
 def list_emails(
     s: Session,
     *,
     category: str | None,
     relevant: bool | None,
     q: str | None,
-    before: str | None,
+    offset: int,
     limit: int,
     today: date,
 ) -> EmailPage:
@@ -148,28 +156,29 @@ def list_emails(
     if q:
         like = f"%{q.strip()[:100]}%"
         stmt = stmt.where(or_(Email.subject.ilike(like), Email.sender.ilike(like), Email.snippet.ilike(like)))
-    if before:
-        at, _, last_id = before.partition("|")
-        if at:
-            ts = datetime.fromisoformat(at)
-            stmt = stmt.where(or_(Email.received_at < ts, and_(Email.received_at == ts, Email.id > last_id)))
-    stmt = stmt.order_by(Email.received_at.desc().nulls_last(), Email.id).limit(limit + 1)
-    rows = list(s.scalars(stmt))
-    more = len(rows) > limit
-    rows = rows[:limit]
-    return EmailPage(
-        items=_items(s, rows, today),
-        next_before=_cursor(rows[-1]) if more and rows else None,
-    )
+    total = count(s, stmt)
+    stmt = stmt.order_by(Email.received_at.desc().nulls_last(), Email.id).offset(offset).limit(limit)
+    return EmailPage(items=_items(s, list(s.scalars(stmt)), today), total=total)
 
 
-def relevant(s: Session, today: date, limit: int = 200) -> list[EmailListItem]:
+def relevant(s: Session, today: date, *, filter: RelevantFilter = "all", offset: int = 0,
+             limit: int = 10) -> RelevantPage:
+    base: Select[Email] = select(Email).where(Email.is_relevant.is_(True), Email.source == "inbox")
+    stmt = base
+    if filter == "deadline":
+        stmt = stmt.where(Email.deadline.is_not(None))
+    elif filter == "document":
+        stmt = stmt.where(Email.has_document.is_(True))
     rows = list(s.scalars(
-        select(Email).where(Email.is_relevant.is_(True), Email.source == "inbox")
-        .order_by(Email.deadline.asc().nulls_last(), Email.received_at.desc().nulls_last())
-        .limit(limit)
+        stmt.order_by(Email.deadline.asc().nulls_last(), Email.received_at.desc().nulls_last(), Email.id)
+        .offset(offset).limit(limit)
     ))
-    return _items(s, rows, today)
+    return RelevantPage(
+        items=_items(s, rows, today),
+        total=count(s, stmt),
+        all=count(s, base),
+        due_soon=count(s, base.where(Email.deadline.is_not(None), Email.deadline <= today + DUE_SOON)),
+    )
 
 
 def document_out(a: Attachment, email: Email | None = None) -> DocumentOut:
