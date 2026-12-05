@@ -126,6 +126,16 @@ def test_lists_show_only_own_data(world: tuple[Api, Ids], path: str) -> None:
     assert SECRET not in r.text
 
 
+@pytest.mark.parametrize("path", ["/api/emails", "/api/emails/relevant", "/api/documents", "/api/runs",
+                                  "/api/agent/audit", "/api/security/events"])
+def test_page_totals_count_only_own_rows(world: tuple[Api, Ids], path: str) -> None:
+    api, _ = world
+    page = api.client.get(path, params={"limit": 1}).json()
+    # account 2 owns rows on every one of these lists; account 1's page must not count them
+    own = len(api.client.get(path, params={"limit": 100}).json()["items"])
+    assert page["total"] == own
+
+
 def _details(api: Api, ids: Ids) -> list[tuple[str, str, dict[str, object] | None]]:
     # a genuinely signed link for account 2's attachment: the token is not the guard here
     token = issue_download(ids.attachment, SETTINGS, api.clock())

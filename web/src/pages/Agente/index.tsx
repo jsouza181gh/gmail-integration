@@ -1,5 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useState } from 'react'
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useSearchParams } from 'react-router'
 import * as api from '../../api/endpoints'
 import { ApiError } from '../../api/errors'
@@ -13,6 +12,8 @@ import { Conhecimento } from './Conhecimento'
 import { Politicas } from './Politicas'
 import { Prompt } from './Prompt'
 import { Regras } from './Regras'
+import { PAGE_SIZE, usePage } from '../../lib/paging'
+import { Pagination } from '../../ui/Pagination'
 
 const TABS = [
   ['regras', 'Regras'],
@@ -99,15 +100,19 @@ function ModeSwitch() {
 }
 
 function History() {
-  const [limit] = useState(20)
-  const audit = useQuery({ queryKey: ['audit', limit], queryFn: () => api.audit(limit) })
+  const [page, setPage] = usePage(null)
+  const audit = useQuery({
+    queryKey: ['audit', page],
+    queryFn: () => api.audit({ offset: (page - 1) * PAGE_SIZE, limit: PAGE_SIZE }),
+    placeholderData: keepPreviousData,
+  })
   return (
     <section className="ia-card" style={{ display: 'grid', gap: 10 }} aria-label="Histórico de mudanças">
       <h2 className="h-heading">Histórico de mudanças</h2>
-      {audit.isSuccess && audit.data.length === 0 ? (
+      {audit.isSuccess && audit.data.total === 0 ? (
         <p className="t-small ia-muted" style={{ margin: 0 }}>Nenhuma mudança registrada.</p>
       ) : null}
-      {audit.data?.map((a) => (
+      {audit.data?.items.map((a) => (
         <div key={a.id} className="row t-small">
           <span className="ia-num ia-subtle history-when">{formatDateTime(a.created_at)}</span>
           <span>{`${ENTITY[a.entity] ?? a.entity} ${a.entity_id}: ${a.before ?? '—'} → ${a.after ?? '—'}`}</span>
@@ -116,6 +121,7 @@ function History() {
           </span>
         </div>
       ))}
+      <Pagination page={page} total={audit.data?.total ?? 0} onPage={setPage} label="Páginas do histórico" />
     </section>
   )
 }

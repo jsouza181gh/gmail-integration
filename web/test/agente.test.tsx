@@ -5,7 +5,7 @@ import { expect, test } from 'vitest'
 import type { AgentConfig, ConfigsOut, KbEntry, Policy, Rule } from '../src/api/schemas'
 import { audit, configs, kbEntry, policy, rule, taxonomy } from './fixtures'
 import { server } from './server'
-import { json, noContent, renderApp, signedIn } from './render'
+import { json, noContent, renderApp, signedIn, paged } from './render'
 
 interface State {
   rules: Rule[]
@@ -33,7 +33,7 @@ function load(over: Partial<State> = {}) {
     http.get('/api/agent/kb', () => json(state.kb)),
     http.get('/api/agent/config', () => json(state.configs)),
     http.get('/api/agent/settings', () => json({ llm_mode: state.mode })),
-    http.get('/api/agent/audit', () => json(state.audit as never)),
+    http.get('/api/agent/audit', ({ request }) => json(paged(state.audit as unknown[], request) as never)),
     http.get('/api/categories', () => json(taxonomy)),
   )
   return state

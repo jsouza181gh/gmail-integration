@@ -8,6 +8,8 @@ import { downloadDocument } from '../../lib/download'
 import { POLICY_LABELS, TRIGGER_LABELS, actionKind } from '../../lib/labels'
 import { Badge } from '../../ui/Badge'
 import { Icon } from '../../ui/Icon'
+import { usePaged } from '../../lib/paging'
+import { Pagination } from '../../ui/Pagination'
 
 export interface CardHandlers {
   onConfirm: (cardId: number, opts?: ConfirmOptions) => Promise<void>
@@ -220,10 +222,11 @@ function ActionsCard({ card, h }: { card: ChatCard; h: CardHandlers }) {
   const [busy, run] = useBusy()
   const n = card.items.length
   const batch = batchLabel(card)
+  const pg = usePaged(card.items)
   return (
     <Shell label={batch ?? (n === 1 ? 'Sugestão' : `${n} sugestões`)} card={card}>
       <div className="chat-card__list">
-        {card.items.map((it) => (
+        {pg.slice.map((it) => (
           <div key={it.action_id} className="ia-row chat-card__item">
             <span className="chat-card__text">
               <span className="truncate">{it.title}</span>
@@ -233,6 +236,7 @@ function ActionsCard({ card, h }: { card: ChatCard; h: CardHandlers }) {
           </div>
         ))}
       </div>
+      <Pagination page={pg.page} total={pg.total} onPage={pg.setPage} compact label="Páginas das sugestões" />
       {card.comment ? <p className="t-small ia-muted" style={{ margin: 0 }}>{`Comentário: ${card.comment}`}</p> : null}
       <div className="toolbar">
         {card.status === 'proposed' && n > 0 ? (
@@ -266,9 +270,10 @@ function ActionsCard({ card, h }: { card: ChatCard; h: CardHandlers }) {
 }
 
 function EmailsCard({ card }: { card: ChatCard }) {
+  const pg = usePaged(card.items)
   return (
     <section className="ia-card chat-card" aria-label="E-mails">
-      {card.items.map((it) =>
+      {pg.slice.map((it) =>
         it.email_id ? (
           <Link key={it.email_id} className="ia-row chat-card__item" to={`/caixa/${encodeURIComponent(it.email_id)}`}>
             <Icon name="mail" />
@@ -280,15 +285,17 @@ function EmailsCard({ card }: { card: ChatCard }) {
           </Link>
         ) : null,
       )}
+      <Pagination page={pg.page} total={pg.total} onPage={pg.setPage} compact label="Páginas dos e-mails" />
     </section>
   )
 }
 
 function DocumentsCard({ card }: { card: ChatCard }) {
   const [busy, run] = useBusy()
+  const pg = usePaged(card.items)
   return (
     <>
-      {card.items.map((it) =>
+      {pg.slice.map((it) =>
         it.attachment_id !== null ? (
           <div key={it.attachment_id} className="ia-card doc-card">
             <span className="doc-card__icon" style={{ color: 'var(--info)' }}>
@@ -312,6 +319,7 @@ function DocumentsCard({ card }: { card: ChatCard }) {
           </div>
         ) : null,
       )}
+      <Pagination page={pg.page} total={pg.total} onPage={pg.setPage} compact label="Páginas dos documentos" />
     </>
   )
 }

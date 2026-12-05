@@ -14,6 +14,13 @@ export function renderApp(path = '/') {
 
 type JsonBody = Parameters<typeof HttpResponse.json>[0]
 export const json = (body: JsonBody, status = 200) => HttpResponse.json(body, { status })
+/** Serves `items` as an offset page (src/api/paging.py) honouring `offset`/`limit` of the request. */
+export function paged<T>(items: readonly T[], request: Request): { items: T[]; total: number } {
+  const p = new URL(request.url).searchParams
+  const offset = Number(p.get('offset') ?? 0)
+  const limit = Number(p.get('limit') ?? 10)
+  return { items: items.slice(offset, offset + limit), total: items.length }
+}
 export const noContent = () => new HttpResponse(null, { status: 204 })
 export const unauthorized = () => new HttpResponse(null, { status: 401 })
 

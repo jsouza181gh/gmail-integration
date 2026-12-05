@@ -6,6 +6,9 @@ const str = z.string()
 const strN = z.string().nullable()
 const int = z.number().int()
 
+/** An offset page (src/api/paging.py): one slice plus the total that matches the filters. */
+const page = <T extends z.ZodType>(item: T) => z.object({ items: z.array(item), total: int })
+
 export const EmailListItem = z.object({
   id: str,
   sender: strN,
@@ -23,8 +26,11 @@ export const EmailListItem = z.object({
 })
 export type EmailListItem = z.infer<typeof EmailListItem>
 
-export const EmailPage = z.object({ items: z.array(EmailListItem), next_before: strN })
+export const EmailPage = page(EmailListItem)
 export type EmailPage = z.infer<typeof EmailPage>
+
+export const RelevantPage = page(EmailListItem).extend({ all: int, due_soon: int })
+export type RelevantPage = z.infer<typeof RelevantPage>
 
 export const DocumentOut = z.object({
   id: int,
@@ -47,6 +53,10 @@ export const DocumentOut = z.object({
   email_received_at: strN.default(null),
 })
 export type DocumentOut = z.infer<typeof DocumentOut>
+export const DocumentPage = page(DocumentOut).extend({
+  counts: z.object({ all: int, fiscal: int, pessoal: int, trabalho: int }),
+})
+export type DocumentPage = z.infer<typeof DocumentPage>
 
 export const Action = z.object({
   id: int,
@@ -76,6 +86,7 @@ export const Run = z.object({
   finished_at: strN,
 })
 export type Run = z.infer<typeof Run>
+export const RunPage = page(Run)
 
 export const EmailDetail = z.object({
   item: EmailListItem,
@@ -244,6 +255,7 @@ export const Audit = z.object({
   created_at: str,
 })
 export type Audit = z.infer<typeof Audit>
+export const AuditPage = page(Audit)
 
 export const Session = z.object({
   family_id: str,
@@ -270,6 +282,8 @@ export const SecurityEvent = z.object({
   created_at: str,
 })
 export type SecurityEvent = z.infer<typeof SecurityEvent>
+export const SecurityEventPage = page(SecurityEvent)
+export type SecurityEventPage = z.infer<typeof SecurityEventPage>
 
 export const Notification = z.object({
   id: int,

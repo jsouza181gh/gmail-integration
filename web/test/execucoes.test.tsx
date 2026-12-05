@@ -5,7 +5,7 @@ import { expect, test } from 'vitest'
 import type { BackfillStatus, Run, UsageDay } from '../src/api/schemas'
 import { backfillStatus, backfillStatusNulls, jobsOut, runDetail, usageDay } from './fixtures'
 import { server } from './server'
-import { json, noContent, renderApp, signedIn } from './render'
+import { json, noContent, renderApp, signedIn, paged } from './render'
 
 const run = (over: Partial<Run>): Run => ({ ...runDetail.run, ...over })
 const runs = [
@@ -31,7 +31,7 @@ function load(d: Data = {}) {
     http.get('/api/backfill', () => json(d.backfill ?? backfillStatus)),
     http.get('/api/jobs', () => json(d.jobs ?? jobsOut)),
     http.get('/api/usage', () => json(d.usage ?? days)),
-    http.get('/api/runs', () => json(d.runs ?? runs)),
+    http.get('/api/runs', ({ request }) => json(paged(d.runs ?? runs, request) as never)),
     http.get('/api/runs/:id', () => json(runDetail)),
   )
 }

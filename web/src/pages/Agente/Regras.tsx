@@ -8,6 +8,8 @@ import { Badge } from '../../ui/Badge'
 import { Empty } from '../../ui/Empty'
 import { Icon } from '../../ui/Icon'
 import { useToast } from '../../ui/Toast'
+import { usePaged } from '../../lib/paging'
+import { Pagination } from '../../ui/Pagination'
 
 const ACTIONS = ['mark_read', 'star', 'archive', 'trash', 'block_sender']
 
@@ -49,6 +51,7 @@ export function Regras() {
     onError: (err) => toast.show(err instanceof ApiError ? err.detail : 'Não foi possível desativar a regra.'),
   })
 
+  const rulesPg = usePaged(rules.data ?? [])
   return (
     <section className="ia-card" style={{ display: 'grid', gap: 12 }} aria-label="Regras">
       <div className="spread">
@@ -89,16 +92,16 @@ export function Regras() {
               </tr>
             </thead>
             <tbody>
-              {rules.data.map((r) => {
+              {rulesPg.slice.map((r) => {
                 const info = actionKind(r.action)
                 return (
                   <tr key={r.id}>
                     <td>{r.name}</td>
-                    <td className="ia-muted">{condition(r)}</td>
-                    <td>
+                    <td className="ia-muted" data-label="Condição">{condition(r)}</td>
+                    <td data-label="Ação">
                       <Badge tone={info.danger ? 'danger' : 'neutral'}>{info.label}</Badge>
                     </td>
-                    <td>
+                    <td data-label="Modo">
                       {r.active ? (
                         <Badge tone={r.mode === 'auto' ? 'accent' : 'neutral'}>
                           {r.mode === 'auto' ? 'Automática' : 'Sugerir'}
@@ -107,8 +110,8 @@ export function Regras() {
                         <Badge>Inativa</Badge>
                       )}
                     </td>
-                    <td className="ia-num">{r.fired_count}</td>
-                    <td className="ia-num">{`${r.approved_count} / ${r.rejected_count}`}</td>
+                    <td className="ia-num" data-label="Disparos">{r.fired_count}</td>
+                    <td className="ia-num" data-label="Aprov. / Recus.">{`${r.approved_count} / ${r.rejected_count}`}</td>
                     <td>
                       {r.active && r.mode === 'suggest' && r.action !== 'block_sender' ? (
                         <button
@@ -139,6 +142,7 @@ export function Regras() {
           </table>
         </div>
       ) : null}
+      <Pagination page={rulesPg.page} total={rulesPg.total} onPage={rulesPg.setPage} label="Páginas de regras" />
       <p className="t-small ia-subtle" style={{ margin: 0 }}>
         Bloquear remetente, enviar e filtros nunca ficam automáticos.
       </p>

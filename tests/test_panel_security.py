@@ -26,7 +26,7 @@ def _world(api: Api) -> tuple[TestClient, TestClient]:
 
 def test_member_sees_only_own_events(api: Api) -> None:
     admin, maria = _world(api)
-    mine = maria.get("/api/security/events").json()
+    mine = maria.get("/api/security/events").json()["items"]
     assert "login_ok" in {e["kind"] for e in mine}
     with api.sf() as s:
         owners = {e.user_id for e in s.query(SecurityEvent).filter(
@@ -39,7 +39,7 @@ def test_admin_events_are_own_too_not_the_members(api: Api) -> None:
     with api.sf() as s:
         maria_ids = {e.id for e in s.query(SecurityEvent).filter(SecurityEvent.user_id == 2)}
     assert maria_ids
-    seen = {e["id"] for e in admin.get("/api/security/events").json()}
+    seen = {e["id"] for e in admin.get("/api/security/events").json()["items"]}
     assert seen and not (seen & maria_ids)
 
 
@@ -68,7 +68,7 @@ def test_events_of_other_user_never_listed_even_with_kind_filter(api: Api) -> No
         s.add(SecurityEvent(kind="download", ip="9.9.9.9", detail="anexo secreto.pdf", user_id=1,
                             created_at=T0))
     got = maria.get("/api/security/events", params={"kind": "download"}).json()
-    assert got == []
+    assert got == {"items": [], "total": 0}
 
 
 @pytest.mark.parametrize(
@@ -97,5 +97,5 @@ def test_platform_events_for_admin_only_unattributed(api: Api) -> None:
     admin, _ = _world(api)
     for _ in range(3):
         api.new_client().post("/api/auth/login", json={"username": "x", "password": "y"})
-    kinds = {e["kind"] for e in admin.get("/api/admin/security/events").json()}
+    kinds = {e["kind"] for e in admin.get("/api/admin/security/events").json()["items"]}
     assert "ip_blocked" in kinds and "login_ok" not in kinds

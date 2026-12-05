@@ -1,10 +1,10 @@
-import { screen, within } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http } from 'msw'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { action, backfillStatus, backfillStatusNulls, emailItem, emailItemNulls } from './fixtures'
 import { server } from './server'
-import { json, renderApp, signedIn } from './render'
+import { json, renderApp, signedIn, paged } from './render'
 
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ['Date'] })
@@ -16,10 +16,19 @@ const withDoc = { ...emailItem, id: 'a', subject: 'Conta da Light', deadline: '2
 const withoutDoc = { ...emailItem, id: 'b', subject: 'Entrevista técnica', deadline: '2026-11-25', has_document: false, due_soon: false }
 const pending = Array.from({ length: 12 }, (_, i) => ({ ...action, id: i + 1 }))
 
+type Item = typeof emailItem
+
+/** The server side of /api/emails/relevant: filter, then page; counts ignore the filter. */
+function relevantPage(items: Item[], request: Request) {
+  const f = new URL(request.url).searchParams.get('filter') ?? 'all'
+  const list = items.filter((e) => f === 'all' || (f === 'deadline' ? e.deadline !== null : e.has_document === true))
+  return { ...paged(list, request), all: items.length, due_soon: items.filter((e) => e.due_soon).length }
+}
+
 function load(items: unknown[], backfill: unknown = backfillStatus) {
   signedIn(pending)
   server.use(
-    http.get('/api/emails/relevant', () => json(items as never)),
+    http.get('/api/emails/relevant', ({ request }) => json(relevantPage(items as Item[], request) as never)),
     http.get('/api/backfill', () => json(backfill as never)),
   )
 }
@@ -74,9 +83,33 @@ test('backfill_without_percent_has_no_nan', async () => {
 test('summary_failure_does_not_hide_the_list', async () => {
   signedIn([])
   server.use(
-    http.get('/api/emails/relevant', () => json([withDoc])),
+    http.get('/api/emails/relevant', ({ request }) => json(relevantPage([withDoc], request) as never)),
     http.get('/api/backfill', () => json({ detail: 'erro' }, 500)),
   )
   renderApp('/')
   expect(await screen.findByText('Conta da Light')).toBeInTheDocument()
+})
+
+test('pages_of_ten_from_the_server_and_filter_goes_back_to_page_one', async () => {
+  const many = Array.from({ length: 12 }, (_, i) => ({ ...withoutDoc, id: `r${i}`, subject: `Relevante ${i + 1}` }))
+  const urls: URL[] = []
+  signedIn(pending)
+  server.use(
+    http.get('/api/emails/relevant', ({ request }) => {
+      urls.push(new URL(request.url))
+      return json(relevantPage(many, request) as never)
+    }),
+    http.get('/api/backfill', () => json(backfillStatus as never)),
+  )
+  const user = userEvent.setup()
+  renderApp('/')
+  expect(await screen.findByRole('heading', { name: '12 coisas pedem atenção' })).toBeInTheDocument()
+  const list = () => within(screen.getByRole('region', { name: 'E-mails relevantes' }))
+  expect(list().getAllByRole('link')).toHaveLength(10)
+  await user.click(screen.getByRole('button', { name: 'Página 2' }))
+  expect(await screen.findByText('Relevante 12')).toBeInTheDocument()
+  expect(urls.at(-1)?.searchParams.get('offset')).toBe('10')
+  await user.click(screen.getByRole('button', { name: 'Com prazo' }))
+  await waitFor(() => expect(urls.at(-1)?.searchParams.get('offset')).toBe('0'))
+  expect(urls.at(-1)?.searchParams.get('filter')).toBe('deadline')
 })

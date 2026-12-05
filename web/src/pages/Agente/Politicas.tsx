@@ -54,7 +54,7 @@ export function Politicas() {
               <tr key={target}>
                 <td>{targetLabel(target)}</td>
                 {TRIGGERS.map((trigger) => (
-                  <td key={trigger}>
+                  <td key={trigger} data-label={TRIGGER_LABELS[trigger]}>
                     {ALWAYS_SUGGEST.has(target) ? (
                       <Badge icon="alert">Sempre sugerir</Badge>
                     ) : (

@@ -54,7 +54,7 @@ export const emailItemNulls: EmailListItem = {
 
 export const emailPage: EmailPage = {
   items: [emailItem, emailItemNulls],
-  next_before: '2026-11-18T08:12:00Z|e1',
+  total: 2,
 }
 
 export const document: DocumentOut = {

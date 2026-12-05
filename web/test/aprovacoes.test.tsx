@@ -176,3 +176,23 @@ test('group_with_important_attachment_shows_a_warning', async () => {
     await screen.findByText('1 destes e-mails tem um documento importante indexado. Confira antes de aprovar.'),
   ).toBeInTheDocument()
 })
+
+test('big_group_pages_its_items_but_approve_covers_the_whole_group', async () => {
+  const many = Array.from({ length: 12 }, (_, i) =>
+    a({ id: 100 + i, rule_id: 5, kind: 'trash', subject: `Oferta ${i + 1}`, sender: 'Loja <x@loja.com>' }),
+  )
+  load(many)
+  const sent = captureDecisions('approve', ok)
+  const user = userEvent.setup()
+  renderApp('/aprovacoes')
+  const group = await screen.findByRole('region', { name: 'lojas → lixeira' })
+  expect(within(group).getByText('Oferta 10')).toBeInTheDocument()
+  expect(within(group).queryByText('Oferta 11')).not.toBeInTheDocument()
+  expect(within(group).getAllByText('1–10 de 12')[0]).toBeInTheDocument()
+  await user.click(within(group).getByRole('button', { name: 'Página 2' }))
+  expect(within(group).getByText('Oferta 12')).toBeInTheDocument()
+  expect(within(group).queryByText('Oferta 1')).not.toBeInTheDocument()
+  await user.click(within(group).getByRole('button', { name: /Aprovar 12/ }))
+  await waitFor(() => expect(sent).toHaveLength(1), { timeout: 3000 })
+  expect(sent[0]?.ids).toHaveLength(12)
+})
