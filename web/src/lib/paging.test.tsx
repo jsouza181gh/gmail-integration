@@ -19,6 +19,12 @@ describe('pageList', () => {
     expect(pageList(4, 19)).toEqual([1, 2, 3, 4, 5, 'gap', 19])
     expect(pageList(19, 19)).toEqual([1, 'gap', 17, 18, 19])
   })
+  test('compact_keeps_at_most_five_buttons', () => {
+    expect(pageList(1, 38, true)).toEqual([1, 2, 3, 'gap', 38])
+    expect(pageList(10, 38, true)).toEqual([1, 'gap', 10, 'gap', 38])
+    expect(pageList(38, 38, true)).toEqual([1, 'gap', 36, 37, 38])
+    expect(pageList(2, 5, true)).toEqual([1, 2, 3, 4, 5])
+  })
   test('last_page_rounds_up_and_is_at_least_one', () => {
     expect(lastPage(377)).toBe(38)
     expect(lastPage(0)).toBe(1)
@@ -31,18 +37,16 @@ describe('Pagination', () => {
     expect(container).toBeEmptyDOMElement()
   })
 
-  test('shows_summary_and_moves_between_pages', async () => {
+  test('moves_between_pages_without_summary_text', async () => {
     function Harness() {
       const [page, setPage] = useState(1)
       return <Pagination page={page} total={377} onPage={setPage} />
     }
     render(<Harness />)
-    expect(screen.getAllByText('1–10 de 377')[0]).toBeInTheDocument()
+    expect(screen.queryByText(/de 377/)).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Página anterior' })).toBeDisabled()
     expect(screen.getByRole('button', { name: 'Página 1' })).toHaveAttribute('aria-current', 'page')
     await userEvent.click(screen.getByRole('button', { name: 'Página 38' }))
-    expect(screen.getAllByText('371–377 de 377')[0]).toBeInTheDocument()
-    expect(screen.getByText('Página 38 de 38')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Próxima página' })).toBeDisabled()
     await userEvent.click(screen.getByRole('button', { name: 'Página anterior' }))
     expect(screen.getByRole('button', { name: 'Página 37' })).toHaveAttribute('aria-current', 'page')

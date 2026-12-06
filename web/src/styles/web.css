@@ -72,8 +72,9 @@ button.ia-bottomnav__item { border: 0; background: none; cursor: pointer; }
 
 /* Chat (design: Chat.dc.html) */
 .chat-page { display: flex; flex-direction: column; min-height: 100vh; max-width: 780px; margin: 0 auto; }
-.chat-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding: 24px 24px 0; }
-.chat-main { flex: 1 1 auto; display: flex; flex-direction: column; gap: 20px; padding: 24px 24px 16px; }
+/* Model picker and "Nova conversa" stay reachable while scrolling a long conversation. */
+.chat-head { position: sticky; top: 0; z-index: 5; display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding: 24px 24px 12px; background: var(--bg); }
+.chat-main { flex: 1 1 auto; display: flex; flex-direction: column; gap: 20px; padding: 12px 24px 16px; }
 .chat-thread { display: flex; flex-direction: column; gap: 20px; }
 .chat-user { align-self: flex-end; max-width: 80%; background: var(--surface-3); border-radius: 16px 16px 4px 16px; padding: 10px 14px; display: flex; flex-direction: column; gap: 4px; white-space: pre-wrap; overflow-wrap: anywhere; }
 .chat-event { align-self: center; max-width: 90%; margin: 0; text-align: center; overflow-wrap: anywhere; }
@@ -120,8 +121,8 @@ button.ia-bottomnav__item { border: 0; background: none; cursor: pointer; }
 .chat-model svg { width: 14px; height: 14px; color: var(--ink-subtle); pointer-events: none; }
 .chat-model:focus-within { outline: 2px solid var(--focus); outline-offset: 2px; }
 @media (max-width: 639px) {
-  .chat-head { padding: 16px 16px 0; }
-  .chat-main { padding: 16px; }
+  .chat-head { padding: 16px 16px 8px; }
+  .chat-main { padding: 8px 16px 16px; }
   .chat-foot { padding: 8px 16px 16px; bottom: var(--nav-bottom-height); }
   .chat-user { max-width: 90%; }
   .chat-head h1, .chat-conv { display: none; }
@@ -210,10 +211,8 @@ button.ia-bottomnav__item { border: 0; background: none; cursor: pointer; }
   .table tr:hover td { background: none; }
 }
 
-/* Pagination (Figma: Pagination, Full/Compact). Compact on phones and in narrow columns. */
-.pager { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
-.pager__summary { font-size: 13px; line-height: 18px; color: var(--ink-subtle); font-variant-numeric: tabular-nums; }
-.pager__pages { display: flex; align-items: center; gap: 4px; }
+/* Pagination (Figma: Pagination, Full/Compact): arrows + page buttons, centered. */
+.pager { display: flex; align-items: center; justify-content: center; gap: 4px; }
 .pager__page {
   min-width: 32px; height: 32px; padding: 0 8px; border: 0; border-radius: var(--radius-full);
   background: none; color: var(--ink-muted); font: 400 13px/18px var(--font-sans);
@@ -222,29 +221,17 @@ button.ia-bottomnav__item { border: 0; background: none; cursor: pointer; }
 .pager__page:hover { background: var(--raised); color: var(--ink); }
 .pager__page[aria-current="page"] { background: var(--white); color: #121212; font-weight: 500; }
 .pager__gap { min-width: 24px; text-align: center; font-size: 13px; color: var(--ink-subtle); }
-.pager__mid { display: none; flex-direction: column; align-items: center; text-align: center; }
-.pager__mid b { font: 500 13px/18px var(--font-sans); color: var(--ink); }
-.pager__mid span { font-size: 12px; line-height: 16px; color: var(--ink-subtle); font-variant-numeric: tabular-nums; }
-.pager--compact .pager__summary, .pager--compact .pager__page, .pager--compact .pager__gap { display: none; }
-.pager--compact .pager__pages { display: contents; }
-.pager--compact .pager__prev { order: 0; }
-.pager--compact .pager__mid { display: flex; order: 1; }
-.pager--compact .pager__next { order: 2; }
 .pager-pad { padding: 8px 10px 6px; }
-@media (max-width: 639px) {
-  .pager .pager__summary, .pager .pager__page, .pager .pager__gap { display: none; }
-  .pager .pager__pages { display: contents; }
-  .pager .pager__prev { order: 0; }
-  .pager .pager__mid { display: flex; order: 1; }
-  .pager .pager__next { order: 2; }
-}
 .group-card__pager { padding: 10px 16px 12px; border-top: 1px solid var(--line); }
 
 /* Phones: the bottom nav is fixed, so anything sticky to the bottom sits above it. */
 @media (max-width: 639px) {
   .batch-bar { position: static; } /* phones: last block of the page, never floating over the list */
-  /* main already reserves the nav height below; 100dvh ignores the browser toolbars */
-  .chat-page { min-height: calc(100dvh - var(--nav-bottom-height) - 16px); }
+  /* The composer sticks right above the nav: main reserves only the nav height here (not
+     the extra 16px of other pages), or the composer jumps up at the end of the scroll.
+     100dvh ignores the browser toolbars. */
+  .shell__main:has(.chat-page) { padding-bottom: var(--nav-bottom-height); }
+  .chat-page { min-height: calc(100dvh - var(--nav-bottom-height)); }
 }
 
 /* Floating chat button (phones only; hidden on /chat). Figma: Chat FAB, "balão + faísca". */

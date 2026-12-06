@@ -2,7 +2,7 @@
 :root { color-scheme: dark; }
 select { background-color: var(--surface-4); color: var(--ink); }
 body { margin: 0; background: var(--surface-1); color: var(--ink); font-family: var(--font-sans); -webkit-font-smoothing: antialiased; }
-* { box-sizing: border-box; }
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; } /* taps use our own :hover/:active styles */
 a { color: var(--ink); text-decoration: none; }
 a:hover { text-decoration: underline; text-underline-offset: 3px; }
 a.ia-btn:hover, a.ia-card:hover, a.ia-row:hover, a.ia-sidenav__item:hover, a.ia-bottomnav__item:hover { text-decoration: none; }
