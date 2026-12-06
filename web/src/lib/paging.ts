@@ -9,13 +9,16 @@ export function lastPage(total: number, size = PAGE_SIZE): number {
   return Math.max(1, Math.ceil(total / size))
 }
 
-/** Page buttons to show: the first, the last and a window of three around the current one;
+/** Page buttons to show: the first, the last and a window of three around the current one
+ *  (`compact`, for phones and narrow columns: just the current one away from the ends);
  *  a single missing page is shown instead of a gap ("1 2 3 … 19"). */
-export function pageList(current: number, last: number): PageSlot[] {
-  if (last <= 7) return Array.from({ length: last }, (_, i) => i + 1)
+export function pageList(current: number, last: number, compact = false): PageSlot[] {
+  if (last <= (compact ? 5 : 7)) return Array.from({ length: last }, (_, i) => i + 1)
   const start = Math.min(Math.max(current - 1, 1), last - 2)
-  const wanted = new Set([1, last, start, start + 1, start + 2])
-  const pages = [...wanted].filter((p) => p >= 1 && p <= last).sort((a, b) => a - b)
+  const middle = compact && current > 2 && current < last - 1
+  const window = middle ? [current] : [start, start + 1, start + 2]
+  const wanted = new Set([1, last, ...window])
+  const pages = [...wanted].sort((a, b) => a - b)
   const out: PageSlot[] = []
   for (const p of pages) {
     const prev = out.at(-1)

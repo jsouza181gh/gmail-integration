@@ -81,7 +81,7 @@ test('pages_of_ten_with_offset_and_back_to_page_one_on_filter', async () => {
   expect(urls.at(-1)?.searchParams.get('limit')).toBe('10')
   await user.click(screen.getByRole('button', { name: 'Próxima página' }))
   expect(await screen.findByText('Mensagem 12')).toBeInTheDocument()
-  expect(screen.getByText('Página 2 de 2')).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'Página 2' })).toHaveAttribute('aria-current', 'page')
   expect(urls.at(-1)?.searchParams.get('offset')).toBe('10')
   await user.click(screen.getByRole('button', { name: 'Finanças' }))
   await waitFor(() => expect(urls.at(-1)?.searchParams.get('offset')).toBe('0'))

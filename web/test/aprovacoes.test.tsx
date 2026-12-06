@@ -188,7 +188,7 @@ test('big_group_pages_its_items_but_approve_covers_the_whole_group', async () =>
   const group = await screen.findByRole('region', { name: 'lojas → lixeira' })
   expect(within(group).getByText('Oferta 10')).toBeInTheDocument()
   expect(within(group).queryByText('Oferta 11')).not.toBeInTheDocument()
-  expect(within(group).getAllByText('1–10 de 12')[0]).toBeInTheDocument()
+  expect(within(group).getByRole('button', { name: 'Página 1' })).toHaveAttribute('aria-current', 'page')
   await user.click(within(group).getByRole('button', { name: 'Página 2' }))
   expect(within(group).getByText('Oferta 12')).toBeInTheDocument()
   expect(within(group).queryByText('Oferta 1')).not.toBeInTheDocument()
