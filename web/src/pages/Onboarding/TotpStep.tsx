@@ -180,7 +180,7 @@ export function TotpStep({ state, onAdvance }: StepProps) {
         <button
           type="button"
           className="ia-btn ia-btn--sm"
-          onClick={() => saveText('inbox-agent-codigos-de-recuperacao.txt', `${text}\n`)}
+          onClick={() => saveText('crivo-codigos-de-recuperacao.txt', `${text}\n`)}
         >
           <Icon name="download" size={14} />
           Baixar arquivo

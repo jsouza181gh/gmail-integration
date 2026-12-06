@@ -20,6 +20,8 @@ a.ia-row { color: var(--ink); }
 /* Navigation */
 .boot { min-height: 100vh; display: grid; place-items: center; color: var(--ink-muted); }
 .sn { height: 100vh; min-height: 560px; }
+.sn .ia-sidenav__brand { color: var(--ink); }
+.sn .sn-mark { display: none; }
 .sn-foot { margin-top: auto; display: flex; align-items: center; gap: 10px; padding: 12px; border-top: 1px solid var(--line); }
 .sn-avatar { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 9999px; background: var(--card); font-size: 13px; font-weight: 600; flex: none; }
 .sn-user-txt { flex: 1 1 0; min-width: 0; font-size: 13px; font-weight: 500; overflow: hidden; text-overflow: ellipsis; }
@@ -28,6 +30,7 @@ a.ia-row { color: var(--ink); }
   .sn .sn-txt, .sn .ia-pill, .sn .ia-label, .sn .sn-user-txt { display: none; }
   .sn .ia-sidenav__item { justify-content: center; padding: 0; }
   .sn .ia-sidenav__brand { justify-content: center; padding-inline: 0; }
+  .sn .sn-mark { display: block; }
   .sn .sn-foot { flex-direction: column; padding-inline: 0; }
 }
 button.ia-bottomnav__item { border: 0; background: none; cursor: pointer; }

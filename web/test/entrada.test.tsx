@@ -22,7 +22,7 @@ test('invite_page_explains_the_google_warning_before_the_redirect', async () => 
   expect(screen.getByRole('heading', { name: /o Google vai mostrar um aviso/ })).toBeInTheDocument()
   expect(screen.getAllByText(/O Google não verificou este app/).length).toBeGreaterThan(0)
   expect(screen.getAllByText(/Avançado/).length).toBeGreaterThan(0)
-  expect(screen.getAllByText(/Acessar Inbox Agent \(não seguro\)/).length).toBeGreaterThan(0)
+  expect(screen.getAllByText(/Acessar Crivo \(não seguro\)/).length).toBeGreaterThan(0)
   expect(screen.getByText(/marque todas as caixinhas/)).toBeInTheDocument()
 })
 

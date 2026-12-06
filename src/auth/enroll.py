@@ -14,7 +14,7 @@ from src.llm.types import Schema
 
 PASSWORD_MIN = 12
 RECOVERY_CODES = 10
-ISSUER = "Inbox Agent"
+ISSUER = "Crivo"
 
 
 class Enrollment(Schema):

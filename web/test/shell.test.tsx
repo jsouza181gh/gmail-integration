@@ -14,7 +14,7 @@ test('without_a_session_any_route_goes_to_login', async () => {
     http.post('/api/auth/refresh', unauthorized),
   )
   renderApp('/caixa')
-  expect(await screen.findByRole('heading', { name: 'Entrar no Inbox Agent' })).toBeInTheDocument()
+  expect(await screen.findByRole('heading', { name: 'Entrar no Crivo' })).toBeInTheDocument()
 })
 
 test('signed_in_shows_nav_with_current_tab_and_pending_pill', async () => {
@@ -48,7 +48,7 @@ test('sign_out_calls_logout_and_returns_to_login', async () => {
   const user = userEvent.setup()
   renderApp('/')
   await user.click(await screen.findByRole('button', { name: 'Sair' }))
-  expect(await screen.findByRole('heading', { name: 'Entrar no Inbox Agent' })).toBeInTheDocument()
+  expect(await screen.findByRole('heading', { name: 'Entrar no Crivo' })).toBeInTheDocument()
   expect(called).toBe(true)
 })
 
@@ -59,7 +59,7 @@ test('lost_session_while_using_the_app_redirects_to_login', async () => {
     http.post('/api/auth/refresh', unauthorized),
   )
   renderApp('/')
-  await waitFor(() => expect(screen.getByRole('heading', { name: 'Entrar no Inbox Agent' })).toBeInTheDocument())
+  await waitFor(() => expect(screen.getByRole('heading', { name: 'Entrar no Crivo' })).toBeInTheDocument())
 })
 
 test('more_sheet_lists_system_pages_on_mobile_nav', async () => {
