@@ -144,9 +144,9 @@ button.ia-bottomnav__item { border: 0; background: none; cursor: pointer; }
 .chat-md ul, .chat-md ol { padding-left: 20px; }
 .chat-md code { font-family: var(--font-mono); font-size: 13px; background: var(--raised); border-radius: 6px; padding: 1px 5px; }
 .chat-progress { display: flex; align-items: center; gap: 8px; margin: 0; }
-.chat-spinner { width: 12px; height: 12px; border-radius: 9999px; border: 2px solid var(--raised-2); border-top-color: var(--accent); animation: chat-spin .8s linear infinite; }
+.chat-spinner { flex: none; width: 12px; height: 12px; border-radius: 9999px; border: 2px solid var(--raised-2); border-top-color: var(--accent); animation: chat-spin .8s linear infinite; }
 @keyframes chat-spin { to { transform: rotate(360deg); } }
-@media (prefers-reduced-motion: reduce) { .chat-spinner { animation: none; } }
+/* Spins even with "reduce motion" on: a frozen ring reads as a hang, and the motion is tiny. */
 .chat-card { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; background: var(--card); }
 /* Grid items stretch by default: keep the outcome badge pill-sized. */
 .chat-card > .ia-badge { justify-self: start; }
