@@ -12,7 +12,7 @@ from googleapiclient.errors import HttpError
 from pydantic import BaseModel
 
 from src.gmail.messages import MessageSummary, summary_from
-from src.gmail.reader import _Message, _Part, extract_body
+from src.gmail.reader import _find, _Message, _Part, extract_body
 from src.llm.types import Schema
 
 USER_ID = "me"
@@ -106,7 +106,23 @@ def fetch_attachment(service: Resource, message_id: str, part_id: str) -> bytes:
     )
     if part is None or not _is_attachment(part):
         raise LookupError(f"parte {part_id} não existe em {message_id}")
-    if part.body.data:  # small attachments come inline
+    return _part_bytes(service, message_id, part)
+
+
+# --- HTML body for the panel's reader ------------------------------------------
+
+INLINE_IMAGES_MAX_BYTES = 4_000_000  # cid: images embedded as data: URIs, in all
+
+
+def _cid(part: _Part) -> str | None:
+    for h in part.headers:
+        if h.name.lower() == "content-id":
+            return h.value.strip().strip("<>") or None
+    return None
+
+
+def _part_bytes(service: Resource, message_id: str, part: _Part) -> bytes:
+    if part.body.data:  # small parts come inline
         return _decode(part.body.data)
     body = _AttachmentBody.model_validate(
         service.users().messages().attachments().get(
@@ -114,3 +130,45 @@ def fetch_attachment(service: Resource, message_id: str, part_id: str) -> bytes:
         ).execute(num_retries=5)
     )
     return _decode(body.data)
+
+
+def _inline_images(service: Resource, message_id: str, payload: _Part, html: str) -> str:
+    """Swap `cid:` references for data: URIs so the panel shows logos and pictures."""
+    budget = INLINE_IMAGES_MAX_BYTES
+    for part in _walk(payload):
+        cid = _cid(part)
+        if cid is None or not part.mimeType.lower().startswith("image/"):
+            continue
+        if f"cid:{cid}" not in html or part.body.size > budget:
+            continue
+        if not (part.body.data or part.body.attachmentId):
+            continue
+        try:
+            data = _part_bytes(service, message_id, part)
+        except ValueError:
+            continue
+        budget -= len(data)
+        uri = f"data:{part.mimeType.lower()};base64,{base64.b64encode(data).decode()}"
+        html = html.replace(f"cid:{cid}", uri)
+    return html
+
+
+class MessageView(Schema):
+    """What the panel shows: the HTML body (inline images embedded), else the plain text."""
+    html: str | None
+    text: str | None
+
+
+def fetch_view(service: Resource, message_id: str) -> MessageView:
+    """LookupError when the message no longer exists in Gmail."""
+    try:
+        raw = _get(service, message_id)
+    except HttpError as e:
+        if e.resp.status == 404:
+            raise LookupError(f"mensagem {message_id} não existe mais") from e
+        raise
+    payload = _Message.model_validate(raw).payload
+    html = _find(payload, "text/html")
+    if html is not None and html.strip():
+        return MessageView(html=_inline_images(service, message_id, payload, html), text=None)
+    return MessageView(html=None, text=_find(payload, "text/plain"))

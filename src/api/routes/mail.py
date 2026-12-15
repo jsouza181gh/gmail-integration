@@ -3,13 +3,17 @@ from datetime import datetime
 from email.utils import parseaddr
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
+from fastapi.responses import HTMLResponse
+from googleapiclient.errors import HttpError
 
 from src.db.scope import email_key
 from src.api import queries
+from src.api.email_frame import frame_document, frame_response
 from src.api.paging import PAGE_MAX, PAGE_SIZE
 from src.api.deps import get_deps, require_user
 from src.db.models import Email, Feedback, KbEntry
 from src.db.store import Store
+from src.gmail.full import fetch_view
 from src.llm.types import Schema
 
 router = APIRouter(prefix="/api", dependencies=[Depends(require_user)], tags=["mail"])
@@ -76,6 +80,25 @@ def detail(email_id: str, request: Request) -> queries.EmailDetail:
     if d is None:
         raise HTTPException(404, "e-mail não encontrado")
     return d
+
+
+@router.get("/emails/{email_id}/frame", response_class=HTMLResponse)
+def frame(email_id: str, request: Request) -> HTMLResponse:
+    """The e-mail as a document for the panel's iframe, fetched from Gmail on
+    demand (only the plain text is stored); the stored text when Gmail fails."""
+    deps = get_deps(request)
+    with deps.sf() as s:
+        email = s.get(Email, email_key(email_id))  # also keeps it to this account
+        stored = email.body if email is not None else None
+    if email is None:
+        raise HTTPException(404, "e-mail não encontrado")
+    try:
+        view = fetch_view(deps.gmail(), email_id)
+    except LookupError:
+        return frame_response(frame_document(text="Este e-mail não existe mais no Gmail."), 410)
+    except HttpError:
+        return frame_response(frame_document(text=stored or "Não foi possível abrir o e-mail no Gmail."))
+    return frame_response(frame_document(html=view.html, text=view.text or stored))
 
 
 @router.post("/emails/{email_id}/reclassify", status_code=204)

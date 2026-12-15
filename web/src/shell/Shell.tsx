@@ -20,10 +20,13 @@ export function Shell() {
   const fab = !(pathname === '/chat' || pathname.startsWith('/chat/'))
   useThemeSync(me.data?.theme_mode, me.data?.theme_accent)
 
-  // a new screen starts at its top (the browser keeps the old scroll otherwise)
+  // a new screen starts at its top (the browser keeps the old scroll otherwise);
+  // opening or closing an e-mail keeps the Caixa list where it was
+  const section = pathname.split('/')[1] ?? ''
+  const scrollKey = section === 'caixa' ? section : pathname
   useEffect(() => {
     window.scrollTo(0, 0)
-  }, [pathname])
+  }, [scrollKey])
 
   const signOut = async () => {
     try {
@@ -35,7 +38,7 @@ export function Shell() {
   }
 
   return (
-    <div className="shell ia-root">
+    <div className={fab ? 'shell ia-root' : 'shell shell--chat ia-root'}>
       <div className="shell__side">
         <SideNav
           pending={pending}

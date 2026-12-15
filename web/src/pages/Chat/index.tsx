@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import { useEffect, useRef, useState } from 'react'
-import { useSearchParams } from 'react-router'
+import { useNavigate, useSearchParams } from 'react-router'
 import * as api from '../../api/endpoints'
 import { ApiError } from '../../api/errors'
 import type { ChatMessage } from '../../api/schemas'
@@ -67,6 +67,29 @@ function useFailureToasts(messages: ChatMessage[], show: (text: string) => void)
   }, [messages, show])
 }
 
+/** Exposes the visible viewport (it shrinks under the on-screen keyboard) as
+ * --vv-height/--vv-top, so the phone layout keeps the composer right above it. */
+function useVisualViewport() {
+  useEffect(() => {
+    const vv = window.visualViewport
+    if (!vv) return
+    const root = document.documentElement
+    const apply = () => {
+      root.style.setProperty('--vv-height', `${vv.height}px`)
+      root.style.setProperty('--vv-top', `${vv.offsetTop}px`)
+    }
+    apply()
+    vv.addEventListener('resize', apply)
+    vv.addEventListener('scroll', apply)
+    return () => {
+      vv.removeEventListener('resize', apply)
+      vv.removeEventListener('scroll', apply)
+      root.style.removeProperty('--vv-height')
+      root.style.removeProperty('--vv-top')
+    }
+  }, [])
+}
+
 export default function Chat() {
   const chat = useChat()
   const toast = useToast()
@@ -87,6 +110,15 @@ export default function Chat() {
   useEffect(() => {
     if (hasDraft) setParams({}, { replace: true })
   }, [hasDraft, setParams])
+
+  // Phones: the chat is a full screen of its own (no bottom nav); Voltar leaves it.
+  const navigate = useNavigate()
+  const back = () => {
+    const idx: unknown = (window.history.state as { idx?: unknown } | null)?.idx
+    if (typeof idx === 'number' && idx > 0) navigate(-1)
+    else navigate('/')
+  }
+  useVisualViewport()
 
   const attempt = async (fn: () => Promise<void>, fallback: string): Promise<boolean> => {
     try {
@@ -113,8 +145,8 @@ export default function Chat() {
   return (
     <div className="chat-page">
       <header className="chat-head">
-        <span className="chat-head__title">
-          <h1 className="h-heading">Chat</h1>
+        <h1 className="h-heading">Chat</h1>
+        <span className="toolbar chat-head__tools">
           <label className="chat-model" title="Modelo do chat: Auto tenta do melhor ao mais leve">
             <span>Modelo:</span>
             <select aria-label="Modelo" value={chosen ?? ''} onChange={(e) => pickModel(e.target.value || null)}>
@@ -127,8 +159,6 @@ export default function Chat() {
             </select>
             <Icon name="chevrondown" />
           </label>
-        </span>
-        <span className="toolbar">
           {chat.conversations.length > 1 ? (
             <label className="ia-input ia-input--dark chat-conv" style={{ height: 32 }}>
               <select
@@ -146,11 +176,15 @@ export default function Chat() {
           ) : null}
           <button
             type="button"
-            className="ia-btn ia-btn--sm"
+            className="ia-btn ia-btn--sm chat-new"
+            aria-label="Nova conversa"
             onClick={() => void attempt(chat.newConversation, 'Não foi possível abrir uma conversa.')}
           >
             <Icon name="plus" />
-            Nova conversa
+            <span className="chat-new__text">Nova conversa</span>
+          </button>
+          <button type="button" className="ia-btn ia-btn--ghost ia-btn--sm chat-back" onClick={back}>
+            Voltar
           </button>
         </span>
       </header>

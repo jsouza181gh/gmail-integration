@@ -16,13 +16,14 @@ import { Page, PageHead } from '../ui/Page'
 import { Pagination } from '../ui/Pagination'
 import { useToast } from '../ui/Toast'
 
-type ClassFilter = 'todos' | 'fiscal' | 'pessoal' | 'trabalho'
+type ClassFilter = 'todos' | 'fiscal' | 'pessoal' | 'trabalho' | 'senha'
 
 const CLASSES: Array<[ClassFilter, string]> = [
   ['todos', 'Todos'],
   ['fiscal', 'Fiscal'],
   ['pessoal', 'Pessoal'],
   ['trabalho', 'Trabalho'],
+  ['senha', 'Com senha'],
 ]
 
 const titleOf = (d: DocumentOut): string => d.title?.trim() || d.filename
@@ -37,29 +38,42 @@ export default function Documentos() {
   const q = useDebounced(text.trim(), 300)
   const [page, setPage] = usePage(`${cls}|${q}`)
 
+  // Password-protected files couldn't be read (no title, value or due date), but
+  // they are still in Gmail and download like any other.
+  const locked = cls === 'senha'
   const done = useQuery({
     queryKey: ['documents', 'done', { cls, q, page }],
     queryFn: () =>
       listDocuments({
-        class: cls === 'todos' ? undefined : cls,
+        ...(locked
+          ? { status: 'skipped', skip_reason: 'encrypted' }
+          : { class: cls === 'todos' ? undefined : cls }),
         q: q || undefined,
         offset: (page - 1) * PAGE_SIZE,
         limit: PAGE_SIZE,
       }),
     placeholderData: keepPreviousData,
   })
+  const doneCounts = useQuery({
+    queryKey: ['documents', 'done', { cls: 'todos', q, page: 0 }],
+    queryFn: () => listDocuments({ q: q || undefined, limit: 1 }),
+    enabled: locked,
+    placeholderData: keepPreviousData,
+  })
   const encryptedQ = useQuery({
-    queryKey: ['documents', 'encrypted'],
-    queryFn: () => listDocuments({ status: 'skipped', skip_reason: 'encrypted', limit: 1 }),
+    queryKey: ['documents', 'encrypted', { q }],
+    queryFn: () => listDocuments({ status: 'skipped', skip_reason: 'encrypted', q: q || undefined, limit: 1 }),
+    placeholderData: keepPreviousData,
   })
 
   useHotkey('/', () => searchRef.current?.focus())
 
-  const counts = done.data?.counts
-  const count = (k: ClassFilter): number => (counts ? (k === 'todos' ? counts.all : counts[k]) : 0)
-  const visible = done.data?.items ?? []
-  const nothingIndexed = done.isSuccess && counts?.all === 0 && !q
+  const counts = (locked ? doneCounts.data : done.data)?.counts
   const encrypted = encryptedQ.data?.total ?? 0
+  const count = (k: ClassFilter): number =>
+    k === 'senha' ? encrypted : counts ? (k === 'todos' ? counts.all : counts[k]) : 0
+  const visible = done.data?.items ?? []
+  const nothingIndexed = done.isSuccess && !locked && counts?.all === 0 && encrypted === 0 && !q
 
   const copy = async (code: string) => {
     try {
@@ -101,7 +115,7 @@ export default function Documentos() {
 
       <div className="spread" style={{ flexWrap: 'wrap' }}>
         <div className="chips" role="group" aria-label="Classe">
-          {CLASSES.map(([id, label]) => (
+          {CLASSES.filter(([id]) => id !== 'senha' || encrypted > 0 || locked).map(([id, label]) => (
             <Chip key={id} pressed={cls === id} onClick={() => setCls(id)}>
               {`${label} ${count(id)}`}
             </Chip>
@@ -132,7 +146,7 @@ export default function Documentos() {
               return (
                 <li key={d.id} className="doc-row">
                   <span className="ia-ico-info doc-row__icon">
-                    <Icon name="filetext" />
+                    <Icon name={locked ? 'lock' : 'filetext'} />
                   </span>
                   <span className="doc-row__main">
                     <span className="row" style={{ minWidth: 0 }}>
@@ -142,9 +156,13 @@ export default function Documentos() {
                     <span className="t-small ia-subtle">
                       Recebido em <span className="ia-num">{formatDate(d.email_received_at)}</span>
                     </span>
-                    <span className="t-small ia-muted doc-meta-sm">
-                      {d.issuer ?? '—'} {formatMoney(d.amount_cents)}
-                    </span>
+                    {locked ? (
+                      <span className="t-small ia-muted">Protegido por senha: baixe e abra com a senha</span>
+                    ) : (
+                      <span className="t-small ia-muted doc-meta-sm">
+                        {d.issuer ?? '—'} {formatMoney(d.amount_cents)}
+                      </span>
+                    )}
                   </span>
                   <span className="t-small ia-muted doc-col-issuer doc-row__ellipsis">{d.issuer ?? '—'}</span>
                   <span className="ia-num doc-col-amount" style={{ textAlign: 'right', fontSize: 14 }}>
@@ -180,17 +198,6 @@ export default function Documentos() {
         </section>
       ) : null}
       <Pagination page={page} total={done.data?.total ?? 0} onPage={setPage} label="Páginas de documentos" />
-
-      {encrypted > 0 ? (
-        <p className="warn-line">
-          <span style={{ color: 'var(--ink-subtle)' }}>
-            <Icon name="lock" />
-          </span>
-          {encrypted === 1
-            ? '1 documento está protegido por senha e não pôde ser lido.'
-            : `${encrypted} documentos estão protegidos por senha e não puderam ser lidos.`}
-        </p>
-      ) : null}
     </Page>
   )
 }

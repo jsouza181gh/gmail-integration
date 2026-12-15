@@ -1,6 +1,6 @@
 import pytest
 
-from src.gmail.full import fetch_attachment, fetch_full, parse_full
+from src.gmail.full import fetch_attachment, fetch_full, fetch_view, parse_full
 from tests.fakes import FakeService, http_error
 from tests.gmail_samples import attachment_part, b64, full_message
 
@@ -52,3 +52,39 @@ def test_fetch_attachment_missing_part_raises() -> None:
     svc = FakeService(messages__get=lambda **kw: full_message("m1"))
     with pytest.raises(LookupError):
         fetch_attachment(svc, "m1", "9")
+
+
+def _html_message(mid: str, html: str, parts: list[dict[str, object]]) -> dict[str, object]:
+    raw = full_message(mid)
+    payload = raw["payload"]
+    assert isinstance(payload, dict)
+    payload["parts"] = [
+        {"partId": "0", "mimeType": "text/html", "filename": "", "headers": [],
+         "body": {"data": b64(html), "size": len(html)}},
+        *parts,
+    ]
+    return raw
+
+
+def test_fetch_view_embeds_cid_images() -> None:
+    raw = _html_message("m1", '<p>Oi</p><img src="cid:img1">', [
+        attachment_part("1", "logo.png", "image/png", 3, inline_cid=True),
+    ])
+    svc = FakeService(messages__get=lambda **kw: raw,
+                      messages__attachments__get=lambda **kw: {"data": b64(b"PNG")})
+    view = fetch_view(svc, "m1")
+    assert view.html == '<p>Oi</p><img src="data:image/png;base64,UE5H">' and view.text is None
+
+
+def test_fetch_view_plain_only_gives_text() -> None:
+    svc = FakeService(messages__get=lambda **kw: full_message("m1", body="só texto"))
+    view = fetch_view(svc, "m1")
+    assert view.html is None and view.text == "só texto"
+
+
+def test_fetch_view_gone_raises() -> None:
+    def get(**kw: object) -> object:
+        raise http_error(404)
+
+    with pytest.raises(LookupError):
+        fetch_view(FakeService(messages__get=get), "m1")
