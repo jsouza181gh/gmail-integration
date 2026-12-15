@@ -196,13 +196,14 @@ class IndexStore:
     def fail_attachment(self, attachment_id: int, error: str) -> None:
         with self.sf.begin() as s:
             a = s.get_one(Attachment, attachment_id)
-            a.status, a.error, a.analyzed_at = "failed", error[:2000], _now()
+            a.status, a.error, a.analyzed_at = "failed", error.replace("\x00", "")[:2000], _now()
 
     def save_analysis(self, attachment_id: int, rec: AnalysisRecord) -> None:
         with self.sf.begin() as s:
             a = s.get_one(Attachment, attachment_id)
             for field, value in rec.model_dump().items():
-                setattr(a, field, value)
+                # PDF text can carry NUL bytes, which Postgres text refuses
+                setattr(a, field, value.replace("\x00", "") if isinstance(value, str) else value)
             a.embedding = rec.embedding
             a.status, a.error, a.analyzed_at = "done", None, _now()
 

@@ -152,6 +152,14 @@ def test_other_exhaustion_fails_normally(session_factory: sessionmaker[Session])
     ("application/pdf", "huge.pdf", 16_000_000, False, "too_large"),
     ("image/jpeg", "scan.jpg", 11_000_000, False, "too_large"),
     ("application/zip", "x.zip", 10_000, False, "unsupported_type"),
+    # senders' typos and aliases of types we read
+    ("aplication/pdf", "fatura.pdf", 10_000, False, None),
+    ("Application/PDF; name=a.pdf", "a.pdf", 10_000, False, None),
+    ("image/jpg", "foto.jpg", 150_000, False, None),
+    ("image/*", "foto.jpeg", 150_000, False, None),
+    ("application/txt", "nfe.xml", 10_000, False, None),
+    ("application/vnd.openxmlformats-officedocument.wordprocessingml.document", "a.docx", 10_000, False,
+     "unsupported_type"),
 ])
 def test_candidate_rules(mime: str, name: str, size: int, inline: bool, reason: str | None) -> None:
     from src.gmail.full import AttachmentRef

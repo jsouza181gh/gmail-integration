@@ -209,6 +209,17 @@ def test_text_pdf_analyzed_and_saved(session_factory: sessionmaker[Session]) -> 
     assert llm.embeds[0][0].part is None and "Boleto Light" in llm.embeds[0][0].text
 
 
+def test_nul_bytes_are_dropped_before_saving(session_factory: sessionmaker[Session]) -> None:
+    img = b"\xff\xd8\xff" + b"x" * 40_000
+    svc, att_id = setup(session_factory, img, mime="image/jpg", name="rg.jpg")
+    llm = FakeLLM([analysis(doc_type="rg", transcription="RG\x00 123", barcode=None, amount=None,
+                            due_on=None)])
+    DocumentIndexer(IndexStore(session_factory), llm, lambda: svc, max_attempts=5).handle(job(att_id))
+    r = row(session_factory, att_id)
+    assert r.status == "done" and r.text == "RG 123"
+    assert llm.prompts[0].messages[1].parts[0].mime_type == "image/jpeg"  # typo fixed for the model
+
+
 def test_scanned_image_sent_as_binary_with_transcription(session_factory: sessionmaker[Session]) -> None:
     img = b"\xff\xd8\xff" + b"x" * 40_000
     svc, att_id = setup(session_factory, img, mime="image/jpeg", name="rg.jpg")
