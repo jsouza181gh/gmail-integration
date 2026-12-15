@@ -207,6 +207,9 @@ class DocumentIndexer:
         if ex.encrypted:  # needs a password we do not have; nobody can read it
             self.store.skip_attachment(att_id, "encrypted")
             return
+        if ex.unreadable:  # broken or protected Office/text file: retrying won't help
+            self.store.skip_attachment(att_id, "unreadable")
+            return
         header = self.store.email_header(email_id)
         context = CallContext(email_ids=(email_id,))
         try:

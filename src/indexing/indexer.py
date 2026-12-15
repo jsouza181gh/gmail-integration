@@ -9,6 +9,7 @@ from collections.abc import Callable, Sequence
 from googleapiclient.discovery import Resource
 
 from src.gmail.full import AttachmentRef, fetch_full
+from src.indexing.office import OFFICE_ALIASES, OFFICE_EXTENSIONS, OFFICE_TYPES
 from src.indexing.store import EmailText, IndexStore, NewAttachment
 from src.jobs.store import JobStore
 from src.jobs.types import BackfillAttachmentJob, ClaimedJob, IndexAttachmentJob, IndexEmailJob
@@ -41,6 +42,7 @@ _MIME_ALIASES = {
     "application/x-pdf": PDF,
     "image/jpg": "image/jpeg",
     "image/pjpeg": "image/jpeg",
+    **OFFICE_ALIASES,
 }
 _BY_EXTENSION = {
     ".pdf": PDF,
@@ -51,8 +53,9 @@ _BY_EXTENSION = {
     ".webp": "image/webp",
     ".heic": "image/heic",
     ".heif": "image/heif",
+    **OFFICE_EXTENSIONS,
 }
-_READABLE = (PDF, *XML_TYPES, *IMAGE_TYPES)
+_READABLE = (PDF, *XML_TYPES, *IMAGE_TYPES, *OFFICE_TYPES)
 
 
 def mime_for(mime_type: str, filename: str) -> str:
@@ -76,7 +79,7 @@ def candidate(ref: AttachmentRef) -> str | None:
     mime = effective_mime(ref)
     if ref.inline:
         return "inline"
-    if mime not in (PDF, *XML_TYPES, *IMAGE_TYPES):
+    if mime not in _READABLE:
         return "unsupported_type"
     if ref.size > MAX_ATTACHMENT_BYTES:
         return "too_large"

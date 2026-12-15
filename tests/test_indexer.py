@@ -54,7 +54,7 @@ def mail() -> dict[str, dict[str, object]]:
         "a": full_message("a", body="Segue o boleto de novembro", attachments=[
             attachment_part("1", "boleto.pdf", "application/pdf", 80_000),
             attachment_part("2", "logo.png", "image/png", 3_000, inline_cid=True),
-            attachment_part("3", "planilha.xlsx", "application/vnd.ms-excel", 9_000),
+            attachment_part("3", "video.mp4", "video/mp4", 9_000),
         ]),
         "b": full_message("b", body="Oi"),
         "c": full_message("c", body="Holerite", attachments=[
@@ -80,7 +80,7 @@ def test_index_saves_body_attachments_and_embeds_once(session_factory: sessionma
     assert atts["boleto.pdf"].status == "pending"
     assert (atts["logo.png"].status, atts["logo.png"].skip_reason, atts["logo.png"].doc_class) == (
         "skipped", "inline", "outro")
-    assert atts["planilha.xlsx"].skip_reason == "unsupported_type"
+    assert atts["video.mp4"].skip_reason == "unsupported_type"
     assert kinds == ["index_attachment", "index_attachment"]
 
 
@@ -158,8 +158,10 @@ def test_other_exhaustion_fails_normally(session_factory: sessionmaker[Session])
     ("image/jpg", "foto.jpg", 150_000, False, None),
     ("image/*", "foto.jpeg", 150_000, False, None),
     ("application/txt", "nfe.xml", 10_000, False, None),
-    ("application/vnd.openxmlformats-officedocument.wordprocessingml.document", "a.docx", 10_000, False,
-     "unsupported_type"),
+    ("application/vnd.openxmlformats-officedocument.wordprocessingml.document", "a.docx", 10_000, False, None),
+    ("text/comma-separated-values", "a.csv", 10_000, False, None),
+    ("application/octet-stream", "planilha.xlsx", 10_000, False, None),
+    ("video/mp4", "a.mp4", 10_000, False, "unsupported_type"),
 ])
 def test_candidate_rules(mime: str, name: str, size: int, inline: bool, reason: str | None) -> None:
     from src.gmail.full import AttachmentRef

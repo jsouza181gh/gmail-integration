@@ -60,7 +60,7 @@ def test_docs_retry_reopens_readable_and_failed(session_factory: sessionmaker[Se
         for i, (mime, name, status, reason) in enumerate([
             ("aplication/pdf", "fatura.pdf", "skipped", "unsupported_type"),  # sender's typo: read now
             ("image/jpg", "foto.jpg", "skipped", "unsupported_type"),
-            ("application/vnd.ms-excel", "a.xls", "skipped", "unsupported_type"),  # still not read
+            ("video/mp4", "a.mp4", "skipped", "unsupported_type"),  # still not read
             ("application/pdf", "senha.pdf", "skipped", "encrypted"),  # untouched
             ("application/pdf", "nul.pdf", "failed", None),
         ], start=1):

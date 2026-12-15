@@ -41,3 +41,11 @@ argon2-cffi==25.1.0
 pyotp==2.12.1
 PyJWT==2.15.1
 qrcode==8.2
+python-docx==1.2.0
+openpyxl==3.1.5
+et-xmlfile==2.0.0
+python-pptx==1.0.2
+xlrd==2.0.2
+lxml==6.2.1
+pillow==13.0.0
+XlsxWriter==3.3.6
