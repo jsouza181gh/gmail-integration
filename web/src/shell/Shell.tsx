@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react'
 import { Outlet, useLocation, useNavigate } from 'react-router'
 import { logout } from '../api/endpoints'
 import { useMe, usePendingCount } from '../api/hooks'
+import { useThemeSync } from '../lib/theme'
 import { BottomNav } from './BottomNav'
 import { ChatFab } from './ChatFab'
 import { MoreSheet } from './MoreSheet'
@@ -17,6 +18,7 @@ export function Shell() {
   const [moreOpen, setMoreOpen] = useState(false)
   const { pathname } = useLocation()
   const fab = !(pathname === '/chat' || pathname.startsWith('/chat/'))
+  useThemeSync(me.data?.theme_mode, me.data?.theme_accent)
 
   // a new screen starts at its top (the browser keeps the old scroll otherwise)
   useEffect(() => {

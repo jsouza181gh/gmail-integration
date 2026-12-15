@@ -52,7 +52,7 @@ button { font-family: inherit; }
 .chips { display: flex; flex-wrap: wrap; gap: var(--space-2); }
 .chip-btn { display: inline-flex; align-items: center; gap: 6px; height: 34px; padding: 0 14px; border-radius: var(--radius-full); border: 0; background: var(--raised); color: var(--ink-muted); font: 500 13px/1 var(--font-sans); cursor: pointer; }
 .chip-btn:hover { background: var(--raised-2); color: var(--ink); }
-.chip-btn[aria-pressed="true"] { background: var(--white); color: #121212; }
+.chip-btn[aria-pressed="true"] { background: var(--invert-bg); color: var(--invert-ink); }
 .kv { display: grid; grid-template-columns: max-content 1fr; gap: 8px 16px; font-size: 14px; }
 .kv dt { color: var(--ink-subtle); }
 .kv dd { margin: 0; }

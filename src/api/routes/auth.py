@@ -1,7 +1,9 @@
 """/api/auth: password (or Google, see google_entry) -> second factor -> cookies; refresh, logout, sessions."""
 from datetime import datetime
+from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
+from pydantic import StringConstraints
 
 from src.api.deps import (
     MFA_COOKIE,
@@ -28,12 +30,23 @@ class SecondFactorIn(Schema):
     code: str
 
 
+ThemeMode = Literal["dark", "light", "auto"]
+AccentHex = Annotated[str, StringConstraints(pattern=r"^#[0-9a-fA-F]{6}$")]
+
+
+class ThemeIn(Schema):
+    mode: ThemeMode
+    accent: AccentHex
+
+
 class MeOut(Schema):
     username: str
     role: str
     email: str | None
     onboarding_step: str | None
     onboarding_done: bool
+    theme_mode: ThemeMode
+    theme_accent: str
 
 
 class SessionOut(Schema):
@@ -107,7 +120,23 @@ def me(request: Request, user_id: int = Depends(require_user)) -> MeOut:
             raise HTTPException(401, "usuário não existe")
         return MeOut(username=user.username, role=user.role, email=user.email,
                      onboarding_step=user.onboarding_step,
-                     onboarding_done=is_complete(user.onboarding_step))
+                     onboarding_done=is_complete(user.onboarding_step),
+                     theme_mode=_mode(user.theme_mode), theme_accent=user.theme_accent)
+
+
+def _mode(raw: str) -> ThemeMode:
+    return "light" if raw == "light" else "auto" if raw == "auto" else "dark"
+
+
+@router.put("/theme", status_code=204)
+def set_theme(body: ThemeIn, request: Request, user_id: int = Depends(require_user)) -> None:
+    with get_deps(request).sf() as s:
+        user = s.get(User, user_id)
+        if user is None:
+            raise HTTPException(401, "usuário não existe")
+        user.theme_mode = body.mode
+        user.theme_accent = body.accent.lower()
+        s.commit()
 
 
 @router.get("/sessions")

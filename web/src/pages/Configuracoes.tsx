@@ -11,6 +11,7 @@ import { Badge } from '../ui/Badge'
 import { Icon } from '../ui/Icon'
 import { Page, PageHead } from '../ui/Page'
 import { useToast } from '../ui/Toast'
+import { AppearanceCard } from './AppearanceCard'
 
 const message = (err: unknown, fallback: string): string => (err instanceof ApiError ? err.detail : fallback)
 
@@ -356,6 +357,7 @@ export default function Configuracoes() {
   return (
     <Page>
       <PageHead title="Configurações" subtitle="Sua conta, seu Gmail e suas chaves." />
+      <AppearanceCard />
       <div className="cols-2">
         <div className="stack">
           <section className="ia-card stack" aria-label="Conta">

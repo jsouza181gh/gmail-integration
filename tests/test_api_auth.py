@@ -37,7 +37,7 @@ def test_full_login_flow_sets_cookie_flags(api: Api) -> None:
     assert "HttpOnly" not in csrf and "Secure" in csrf and "Path=/" in csrf
     assert c.get("/api/auth/me").json() == {
         "username": "joao", "role": "admin", "email": "joao@example.com", "onboarding_step": None,
-        "onboarding_done": True,
+        "onboarding_done": True, "theme_mode": "dark", "theme_accent": "#ff6b35",
     }
 
 
@@ -141,3 +141,26 @@ def test_recovery_code_login(api: Api) -> None:
 
 def test_origin_constant_matches_settings() -> None:
     assert SETTINGS.origin == ORIGIN
+
+
+def test_theme_saved_per_account(api: Api) -> None:
+    api.login()
+    c = api.client
+    assert c.put("/api/auth/theme", json={"mode": "light", "accent": "#2AA7FE"}).status_code == 204
+    me = c.get("/api/auth/me").json()
+    assert (me["theme_mode"], me["theme_accent"]) == ("light", "#2aa7fe")
+
+
+@pytest.mark.parametrize("body", [
+    {"mode": "sepia", "accent": "#ff6b35"},
+    {"mode": "dark", "accent": "red"},
+    {"mode": "dark", "accent": "#ff6b35; x"},
+    {"mode": "dark"},
+])
+def test_theme_rejects_bad_input(api: Api, body: dict[str, str]) -> None:
+    api.login()
+    assert api.client.put("/api/auth/theme", json=body).status_code == 422
+
+
+def test_theme_requires_session(api: Api) -> None:
+    assert api.client.put("/api/auth/theme", json={"mode": "dark", "accent": "#ff6b35"}).status_code in (401, 403)

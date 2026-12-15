@@ -11,6 +11,8 @@ export const login = (username: string, password: string) =>
 export const secondFactor = (code: string) => request('POST', '/api/auth/2fa', { body: { code } })
 export const logout = () => request('POST', '/api/auth/logout')
 export const me = () => request('GET', '/api/auth/me', { schema: s.Me })
+export const setTheme = (mode: 'dark' | 'light' | 'auto', accent: string) =>
+  request('PUT', '/api/auth/theme', { body: { mode, accent } })
 export const sessions = () => request('GET', '/api/auth/sessions', { schema: z.array(s.Session) })
 export const revokeSession = (familyId: string) =>
   request('DELETE', `/api/auth/sessions/${enc(familyId)}`)

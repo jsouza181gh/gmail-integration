@@ -35,8 +35,8 @@
 .ia-btn--primary { background: var(--ember-600); color: var(--ember-ink); font-weight: 600; }
 .ia-btn--primary:hover { background: var(--ember-500); }
 .ia-btn--primary .ia-kbd { background: #ffffff2e; color: var(--ember-ink); }
-.ia-btn--light { background: var(--white); color: #121212; }
-.ia-btn--light:hover { background: #e6e6e6; }
+.ia-btn--light { background: var(--invert-bg); color: var(--invert-ink); }
+.ia-btn--light:hover { background: var(--invert-hover); }
 .ia-btn--accent { background: var(--raised); color: var(--ink); }
 .ia-btn--accent svg { color: var(--ember-500); }
 .ia-btn--ghost { background: transparent; color: var(--ink-muted); }
@@ -102,10 +102,10 @@
 .ia-card { background: var(--card); border: 0; border-radius: var(--radius-lg); padding: var(--space-5); }
 
 /* Toast */
-.ia-toast { display: inline-flex; align-items: center; gap: var(--space-3); min-height: 48px; padding: 6px 6px 6px 18px; border-radius: var(--radius-full); background: var(--white); color: #121212; font-size: 14px; font-weight: 500; }
-.ia-toast .ia-btn--ghost { color: #121212; }
-.ia-toast .ia-btn--ghost:hover { background: #ececec; }
-.ia-toast .ia-kbd { background: #0000000f; color: #555; }
+.ia-toast { display: inline-flex; align-items: center; gap: var(--space-3); min-height: 48px; padding: 6px 6px 6px 18px; border-radius: var(--radius-full); background: var(--invert-bg); color: var(--invert-ink); font-size: 14px; font-weight: 500; }
+.ia-toast .ia-btn--ghost { color: var(--invert-ink); }
+.ia-toast .ia-btn--ghost:hover { background: var(--invert-hover); }
+.ia-toast .ia-kbd { background: var(--line); color: var(--invert-muted); }
 .ia-toast .ia-ico-accent { color: var(--ember-600); }
 
 /* Flat list */

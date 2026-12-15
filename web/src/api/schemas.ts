@@ -318,6 +318,8 @@ export const Me = z.object({
   email: strN.default(null),
   onboarding_step: strN.default(null),
   onboarding_done: z.boolean().default(true),
+  theme_mode: z.enum(['dark', 'light', 'auto']).default('dark'),
+  theme_accent: str.default('#ff6b35'),
 })
 export type Me = z.infer<typeof Me>
 
