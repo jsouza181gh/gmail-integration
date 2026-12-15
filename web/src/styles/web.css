@@ -48,7 +48,10 @@ button.ia-bottomnav__item { border: 0; background: none; cursor: pointer; }
 
 .sheet-scrim { position: fixed; inset: 0; z-index: 30; background: #000000a6; display: flex; flex-direction: column; justify-content: flex-end; }
 .sheet { border-radius: 24px 24px 0 0; padding: 8px 12px calc(16px + env(safe-area-inset-bottom)); display: grid; gap: 2px; background: var(--surface); }
-.sheet__grip { justify-self: center; width: 36px; height: 4px; border-radius: 9999px; background: var(--raised-2); margin: 4px 0 10px; }
+/* The handle is a wide touch target; pull it down to close (SheetGrip). align-self
+   centers it in flex sheets, justify-self in grid ones. */
+.sheet__handle { justify-self: stretch; align-self: stretch; display: flex; justify-content: center; padding: 12px 0 10px; margin-top: -8px; touch-action: none; cursor: grab; }
+.sheet__grip { width: 36px; height: 4px; border-radius: 9999px; background: var(--raised-2); }
 .sheet__item { height: 52px; }
 .sheet__btn { border: 0; background: none; width: 100%; font: inherit; cursor: pointer; text-align: left; }
 
@@ -104,7 +107,7 @@ button.ia-bottomnav__item { border: 0; background: none; cursor: pointer; }
 .chat-hello { display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center; }
 .chat-hello p { margin: 0; }
 .chat-hello__mark { display: grid; place-items: center; width: 48px; height: 48px; border-radius: 14px; background: var(--ink); color: var(--ink-inverse); }
-.chat-hello__title { margin: 8px 0 0; font-size: 32px; line-height: 40px; font-weight: 300; }
+.chat-hello__title { margin: 8px 0 0; font-size: 32px; line-height: 40px; font-weight: 300; text-wrap: balance; hyphens: none; }
 .chat-hello__chips { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 12px; }
 
 /* History */
@@ -166,6 +169,8 @@ button.ia-bottomnav__item { border: 0; background: none; cursor: pointer; }
 .chat-composer { display: flex; align-items: flex-end; gap: 8px; background: var(--raised); border-radius: 24px; padding: 8px; }
 .chat-composer__field { flex: 1 1 0; min-width: 0; display: flex; align-items: center; min-height: 40px; padding-left: 8px; }
 .chat-composer__input { all: unset; width: 100%; max-height: 160px; overflow-y: auto; font: 400 15px/22px var(--font-sans); color: var(--ink); white-space: pre-wrap; field-sizing: content; }
+/* The hint stays on one line beside the model pill on narrow phones. */
+.chat-composer__input::placeholder { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--ink-subtle); }
 .chat-composer__rec { flex: 1 1 0; display: flex; align-items: center; gap: 8px; min-height: 40px; font-size: 14px; color: var(--ink-muted); }
 .chat-rec-dot { width: 10px; height: 10px; border-radius: 9999px; background: var(--danger); }
 .chat-round { border-radius: 9999px; }
@@ -175,7 +180,7 @@ button.ia-bottomnav__item { border: 0; background: none; cursor: pointer; }
 .chat-model__name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .chat-model__scrim { display: contents; }
 .chat-model__menu { position: absolute; left: -8px; bottom: calc(100% + 16px); z-index: 30; width: 340px; display: flex; flex-direction: column; gap: 2px; padding: 8px; border-radius: 20px; background: var(--card); box-shadow: var(--shadow-raised); }
-.chat-model__grip { display: none; }
+.chat-model__grip.sheet__handle { display: none; }
 .chat-model__head { display: flex; flex-direction: column; padding: 6px 12px 8px; }
 .chat-model__option { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 52px; padding: 8px 12px; border: 0; border-radius: 14px; background: none; color: var(--ink); font: 400 15px/20px var(--font-sans); text-align: left; cursor: pointer; }
 .chat-model__option:hover, .chat-model__option[aria-pressed="true"] { background: var(--raised); }
@@ -214,7 +219,7 @@ button.ia-bottomnav__item { border: 0; background: none; cursor: pointer; }
   .chat-model__pill { max-width: 112px; padding: 0 8px 0 10px; }
   .chat-model__scrim { display: flex; flex-direction: column; justify-content: flex-end; position: fixed; inset: 0; z-index: 40; background: #000000a6; }
   .chat-model__menu { position: static; width: auto; border-radius: 24px 24px 0 0; padding: 8px 12px calc(16px + env(safe-area-inset-bottom)); background: var(--surface); box-shadow: none; }
-  .chat-model__grip { display: block; }
+  .chat-model__grip.sheet__handle { display: flex; }
 }
 
 /* Caixa: list + detail on wide screens; one pane at a time below 900px */
