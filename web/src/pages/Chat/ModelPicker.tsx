@@ -2,6 +2,7 @@
 // wide screens, a bottom sheet on phones (same markup, CSS decides).
 import { useEffect, useRef, useState } from 'react'
 import { Icon } from '../../ui/Icon'
+import { SheetGrip } from '../../ui/SheetGrip'
 
 /** "gemini-3.5-flash-lite" -> "3.5 Flash Lite": what fits in the pill. */
 export function modelShort(id: string): string {
@@ -26,6 +27,7 @@ interface Props {
 export function ModelPicker({ models, value, onPick }: Props) {
   const [open, setOpen] = useState(false)
   const root = useRef<HTMLDivElement>(null)
+  const menu = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
     if (!open) return
@@ -69,12 +71,13 @@ export function ModelPicker({ models, value, onPick }: Props) {
       {open ? (
         <div className="chat-model__scrim" onClick={() => setOpen(false)}>
           <div
+            ref={menu}
             className="chat-model__menu"
             role="dialog"
             aria-label="Modelo do chat"
             onClick={(e) => e.stopPropagation()}
           >
-            <span className="sheet__grip chat-model__grip" aria-hidden="true" />
+            <SheetGrip sheet={menu} onClose={() => setOpen(false)} className="chat-model__grip" />
             <div className="chat-model__head">
               <span className="h-heading">Modelo</span>
               <span className="t-small ia-muted">Vale para as próximas mensagens.</span>

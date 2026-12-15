@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { canRecord, MAX_RECORDING_MS, startRecording, type Recording } from '../../lib/recorder'
 import { Icon } from '../../ui/Icon'
+import { useIsPhone } from '../../ui/useIsPhone'
 
 export const TEXT_MAX = 4000
 
@@ -21,6 +22,7 @@ interface Props {
 }
 
 export function Composer({ text, onText, busy, onSend, onAudio, onError, leading }: Props) {
+  const phone = useIsPhone()  // the long hint wraps beside the model pill on phones
   const [recording, setRecording] = useState<Recording | null>(null)
   const [elapsed, setElapsed] = useState(0)
   const [sending, setSending] = useState(false)
@@ -116,7 +118,7 @@ export function Composer({ text, onText, busy, onSend, onAudio, onError, leading
               value={text}
               onChange={(e) => onText(e.target.value)}
               onKeyDown={onKey}
-              placeholder="Pergunte ou dite uma regra…"
+              placeholder={phone ? 'Pergunte ou dite…' : 'Pergunte ou dite uma regra…'}
               aria-label="Mensagem"
               className="chat-composer__input"
             />

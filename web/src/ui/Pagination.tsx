@@ -1,19 +1,7 @@
-import { useSyncExternalStore } from 'react'
 import { formatInt } from '../lib/format'
 import { PAGE_SIZE, lastPage, pageList } from '../lib/paging'
 import { Icon } from './Icon'
-
-const PHONE = '(max-width: 639px)'
-
-function subscribePhone(fn: () => void) {
-  const mq = window.matchMedia?.(PHONE)
-  mq?.addEventListener('change', fn)
-  return () => mq?.removeEventListener('change', fn)
-}
-
-function useIsPhone(): boolean {
-  return useSyncExternalStore(subscribePhone, () => window.matchMedia?.(PHONE).matches ?? false)
-}
+import { useIsPhone } from './useIsPhone'
 
 /** Figma `Pagination`: centered arrows + page buttons ("1 2 3 … N"), no other text.
  *  Phones and narrow columns (`compact`) show fewer page buttons. Renders nothing when

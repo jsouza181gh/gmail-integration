@@ -1,8 +1,9 @@
-import { useEffect } from 'react'
+import { useEffect, useRef } from 'react'
 import { Link } from 'react-router'
 import { useBackfill } from '../api/hooks'
 import { Badge } from '../ui/Badge'
 import { Icon, type IconName } from '../ui/Icon'
+import { SheetGrip } from '../ui/SheetGrip'
 
 const LINKS: Array<{ to: string; label: string; icon: IconName }> = [
   { to: '/chat', label: 'Chat', icon: 'message' },
@@ -24,6 +25,7 @@ export function MoreSheet({
   onClose: () => void
   onSignOut: () => void
 }) {
+  const sheet = useRef<HTMLElement>(null)
   const backfill = useBackfill()
   const paused = backfill.data ? backfill.data.paused || backfill.data.deferred_until !== null : false
 
@@ -37,8 +39,8 @@ export function MoreSheet({
 
   return (
     <div className="sheet-scrim" onClick={onClose}>
-      <nav className="ia-card sheet" aria-label="Mais" onClick={(e) => e.stopPropagation()}>
-        <span className="sheet__grip" aria-hidden="true" />
+      <nav ref={sheet} className="ia-card sheet" aria-label="Mais" onClick={(e) => e.stopPropagation()}>
+        <SheetGrip sheet={sheet} onClose={onClose} />
         {[...LINKS, ...(admin ? [ADMIN_LINK] : [])].map((l) => (
           <Link key={l.to} to={l.to} className="ia-sidenav__item sheet__item" onClick={onClose}>
             <Icon name={l.icon} size={18} />

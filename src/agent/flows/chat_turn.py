@@ -26,7 +26,7 @@ from src.agent.state import AgentState
 from src.agent.trail import RunStatus, Trail
 from src.agent.types import ChatChannel
 from src.chat.batches import done_reply
-from src.chat.store import ChatStore
+from src.chat.store import FAKE_CARD, ChatStore
 from src.db.rows import AgentConfigRow
 from src.jobs.types import ChatTurnJob, ClaimedJob
 from src.llm.errors import LLMExhaustedError, LLMFatalError, NoLLMKeyError
@@ -40,6 +40,16 @@ OVERLOADED = "O Gemini está sobrecarregado agora. Tente de novo em instantes."
 NO_QUOTA = "A cota de hoje acabou em todos os modelos do chat; volta às 05h."
 TRUNCATED = "Parei antes de terminar. Pode reformular ou pedir de novo?"
 SUMMARY_MAX = 4000
+
+# The history shows each card to the model as "[cartão #N ...]" (FAKE_CARD). The
+# model at times copies that note into its answer instead of calling the tool, so
+# the user read "[cartão #16 ...]" and saw no card. Such notes never reach the user.
+FAKE_CARD_RETRY = (
+    "\n\n(Aviso do sistema: na tentativa anterior você escreveu \"[cartão #...]\" no"
+    " texto, mas nenhum cartão foi criado. Essas notas são escritas pelo sistema; para"
+    " mostrar um cartão, chame a tool: share_documents, show_emails ou a de proposta.)"
+)
+NO_CARD = "Não consegui montar o cartão desta vez. Pode pedir de novo?"
 
 
 class _TurnFailed(Exception):
@@ -136,24 +146,37 @@ class ChatTurnFlow:
         if user.input == "audio" and not text:
             text = self._transcribe(message_id, user.id, ctx, user.model)
 
-        prompt = build_chat_prompt(
-            config,
-            self.store.history(scope.conversation_id, before_id=user.id),
-            self.kb.entries(DECIDE_SCOPES),
-            text,
-            self._now().date(),
-            len(self.approvals.pending()),
-            user.model,
-        )
-        result = self.loop.run(
-            ctx, AgentState(emails={}), prompt, max_turns=CHAT_MAX_TURNS,
-            on_tool=lambda name: self.store.progress(
-                message_id, TOOL_LABELS.get(name, DEFAULT_TOOL_LABEL)
-            ),
-        )
-        if result.status == "truncated":
-            return "truncated", TRUNCATED
-        return "done", result.summary or "Pronto."
+        history = self.store.history(scope.conversation_id, before_id=user.id)
+        entries = self.kb.entries(DECIDE_SCOPES)
+        pending = len(self.approvals.pending())
+
+        def run(question: str) -> tuple[RunStatus, str]:
+            prompt = build_chat_prompt(
+                config, history, entries, question, self._now().date(), pending, user.model,
+            )
+            result = self.loop.run(
+                ctx, AgentState(emails={}), prompt, max_turns=CHAT_MAX_TURNS,
+                on_tool=lambda name: self.store.progress(
+                    message_id, TOOL_LABELS.get(name, DEFAULT_TOOL_LABEL)
+                ),
+            )
+            if result.status == "truncated":
+                return "truncated", TRUNCATED
+            return "done", result.summary or "Pronto."
+
+        status, answer = run(text)
+        if not FAKE_CARD.search(answer):
+            return status, answer
+        if not self._has_cards(message_id):
+            log(f"chat: turno {message_id} escreveu um cartão sem chamar a tool; repetindo")
+            status, answer = run(text + FAKE_CARD_RETRY)
+        clean = FAKE_CARD.sub("", answer).strip()
+        if not self._has_cards(message_id) and clean != answer.strip():
+            clean = f"{clean}\n\n{NO_CARD}" if clean else NO_CARD
+        return status, clean or "Pronto."
+
+    def _has_cards(self, message_id: int) -> bool:
+        return bool(self.store.turn(message_id).assistant.cards)
 
     def _transcribe(
         self, message_id: int, user_id: int, ctx: AgentContext, model: str | None

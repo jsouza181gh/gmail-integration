@@ -1,9 +1,10 @@
 // The conversation history: a column beside the chat on wide screens, a bottom
 // sheet (opened from the title) below that.
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { Conversation } from '../../api/schemas'
 import { formatWhen } from '../../lib/format'
 import { Icon } from '../../ui/Icon'
+import { SheetGrip } from '../../ui/SheetGrip'
 
 const DAY_MS = 86_400_000
 
@@ -81,6 +82,7 @@ export function ConversationList({ conversations, current, now, onSelect, onNew 
 }
 
 export function ConversationSheet({ onClose, ...props }: Props & { onClose: () => void }) {
+  const sheet = useRef<HTMLDivElement>(null)
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onClose()
@@ -90,8 +92,8 @@ export function ConversationSheet({ onClose, ...props }: Props & { onClose: () =
   }, [onClose])
   return (
     <div className="sheet-scrim chat-convs-sheet" onClick={onClose}>
-      <div className="sheet" role="dialog" aria-label="Conversas" onClick={(e) => e.stopPropagation()}>
-        <span className="sheet__grip" aria-hidden="true" />
+      <div ref={sheet} className="sheet" role="dialog" aria-label="Conversas" onClick={(e) => e.stopPropagation()}>
+        <SheetGrip sheet={sheet} onClose={onClose} />
         <ConversationList
           {...props}
           onSelect={(id) => {
