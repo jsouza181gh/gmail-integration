@@ -9,6 +9,7 @@ from collections.abc import Callable, Sequence
 from googleapiclient.discovery import Resource
 
 from src.gmail.full import AttachmentRef, fetch_full
+from src.indexing.office import OFFICE_ALIASES, OFFICE_EXTENSIONS, OFFICE_TYPES
 from src.indexing.store import EmailText, IndexStore, NewAttachment
 from src.jobs.store import JobStore
 from src.jobs.types import BackfillAttachmentJob, ClaimedJob, IndexAttachmentJob, IndexEmailJob
@@ -35,15 +36,38 @@ class IndexOutcome(Schema):
     embedded: int = 0
 
 
+# Senders mislabel files: typos and aliases of the types we read.
+_MIME_ALIASES = {
+    "aplication/pdf": PDF,
+    "application/x-pdf": PDF,
+    "image/jpg": "image/jpeg",
+    "image/pjpeg": "image/jpeg",
+    **OFFICE_ALIASES,
+}
+_BY_EXTENSION = {
+    ".pdf": PDF,
+    ".xml": "application/xml",
+    ".jpg": "image/jpeg",
+    ".jpeg": "image/jpeg",
+    ".png": "image/png",
+    ".webp": "image/webp",
+    ".heic": "image/heic",
+    ".heif": "image/heif",
+    **OFFICE_EXTENSIONS,
+}
+_READABLE = (PDF, *XML_TYPES, *IMAGE_TYPES, *OFFICE_TYPES)
+
+
 def mime_for(mime_type: str, filename: str) -> str:
-    """Mime type, trusting the extension when the sender said octet-stream."""
+    """The type we read the file as: aliases fixed, and the extension trusted
+    when the declared type is one we don't read (octet-stream, typos, image/*)."""
+    declared = mime_type.split(";")[0].strip().lower()
+    declared = _MIME_ALIASES.get(declared, declared)
+    if declared in _READABLE:
+        return declared
     name = filename.lower()
-    if mime_type in ("application/octet-stream", "binary/octet-stream", ""):
-        if name.endswith(".pdf"):
-            return PDF
-        if name.endswith(".xml"):
-            return "application/xml"
-    return mime_type
+    by_ext = next((m for ext, m in _BY_EXTENSION.items() if name.endswith(ext)), None)
+    return by_ext or declared
 
 
 def effective_mime(ref: AttachmentRef) -> str:
@@ -55,7 +79,7 @@ def candidate(ref: AttachmentRef) -> str | None:
     mime = effective_mime(ref)
     if ref.inline:
         return "inline"
-    if mime not in (PDF, *XML_TYPES, *IMAGE_TYPES):
+    if mime not in _READABLE:
         return "unsupported_type"
     if ref.size > MAX_ATTACHMENT_BYTES:
         return "too_large"

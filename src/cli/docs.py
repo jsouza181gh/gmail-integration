@@ -4,16 +4,24 @@ Uso:
   python -m src.cli.docs search "boleto de energia" [--k 10]
   python -m src.cli.docs list [--class fiscal|pessoal|trabalho] [--type boleto] [--limit 50]
   python -m src.cli.docs get <attachment_id> --out <arquivo>
+  python -m src.cli.docs retry   (reabre anexos que as regras atuais leem e os que falharam)
 
 O anexo nunca é guardado no servidor: `get` baixa do Gmail na hora.
 """
 import argparse
 import sys
 from collections.abc import Callable
+from datetime import datetime
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 from dotenv import load_dotenv
 from googleapiclient.discovery import Resource
+
+if TYPE_CHECKING:
+    from sqlalchemy.orm import Session, sessionmaker
+
+    from src.jobs.store import JobStore
 
 load_dotenv()
 
@@ -53,6 +61,45 @@ def download(
     return f"salvo em {out} ({len(data)} bytes)"
 
 
+def retry(sf: "sessionmaker[Session]", jobs: "JobStore", now: datetime) -> str:
+    """Reopens what the current rules read but an older run did not: attachments
+    skipped as `unsupported_type` that are now candidates (senders' mime typos)
+    and failed ones. They go to the backfill lane (background, backfill key)."""
+    from sqlalchemy import or_, select, update
+
+    from src.db.models import Attachment, Job
+    from src.gmail.full import AttachmentRef
+    from src.indexing.indexer import candidate
+    from src.jobs.types import BackfillAttachmentJob, idempotency_key
+
+    with sf.begin() as s:
+        rows = s.scalars(select(Attachment).where(or_(
+            Attachment.status == "failed",
+            (Attachment.status == "skipped") & (Attachment.skip_reason == "unsupported_type"),
+        ))).all()
+        reopened: list[int] = []
+        for a in rows:
+            ref = AttachmentRef(part_id=a.part_id, filename=a.filename, mime_type=a.mime_type,
+                                size=a.size, inline=False)
+            if a.status == "skipped" and candidate(ref) is not None:
+                continue
+            a.status, a.skip_reason, a.error, a.analyzed_at = "pending", None, None, None
+            reopened.append(a.id)
+    queued = 0
+    for att_id in reopened:
+        payload = BackfillAttachmentJob(attachment_id=att_id)
+        if jobs.enqueue(payload):
+            queued += 1
+            continue
+        with sf.begin() as s:  # an old job of this attachment: run it again
+            s.execute(update(Job).where(Job.idempotency_key == idempotency_key(payload)).values(
+                status="queued", attempts=0, run_after=now, finished_at=None, last_error=None,
+                locked_at=None, locked_by=None))
+        queued += 1
+    log(f"docs retry: {len(reopened)} anexos reabertos")
+    return f"{len(reopened)} anexos reabertos, {queued} na fila do backfill"
+
+
 def search(store: IndexStore, query: str, k: int) -> str:
     from src.llm.accounts import AccountLLMs
     from src.llm.config import env_account_keys
@@ -79,7 +126,8 @@ def main(argv: list[str] | None = None) -> None:
     p_get = sub.add_parser("get")
     p_get.add_argument("attachment_id", type=int)
     p_get.add_argument("--out", type=Path, required=True)
-    for sp in (p_search, p_list, p_get):
+    p_retry = sub.add_parser("retry")
+    for sp in (p_search, p_list, p_get, p_retry):
         add_account_arg(sp)
     args = parser.parse_args(argv)
 
@@ -93,6 +141,12 @@ def main(argv: list[str] | None = None) -> None:
                 print(search(store, args.query, args.k))
             elif args.cmd == "list":
                 print(list_documents(store, args.doc_class, args.doc_type, args.limit))
+            elif args.cmd == "retry":
+                from datetime import UTC
+
+                from src.jobs.store import JobStore
+
+                print(retry(db.sf, JobStore(db.sf), datetime.now(UTC)))
             else:
                 from src.gmail.clients import GmailClients
 
