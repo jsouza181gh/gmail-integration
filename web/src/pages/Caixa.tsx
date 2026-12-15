@@ -25,6 +25,7 @@ import { Empty } from '../ui/Empty'
 import { Icon } from '../ui/Icon'
 import { Page, PageHead } from '../ui/Page'
 import { Pagination } from '../ui/Pagination'
+import { EmailBody } from '../ui/EmailBody'
 import { EmailRow } from '../ui/Row'
 import { useToast } from '../ui/Toast'
 
@@ -195,20 +196,22 @@ function DetailPane({ emailId, now }: { emailId: string; now: Date }) {
   if (detail.isPending) return <p className="ia-muted" style={{ margin: 0 }}>Carregando…</p>
   if (detail.isError || !detail.data) return <Empty text="E-mail não encontrado." />
 
-  const { item, reason, body, attachments, runs } = detail.data
+  const { item, reason, attachments, runs } = detail.data
   const lastRun = runs.reduce<(typeof runs)[number] | null>((m, r) => (m === null || r.id > m.id ? r : m), null)
   const dl = dueLabel(item.deadline, now)
   const categoryOptions = (taxonomy.data?.categories ?? []).filter((c) => c.name !== item.category)
 
   return (
     <>
+      <div className="caixa__bar">
+        <Link to="/caixa" className="ia-btn ia-btn--ghost ia-btn--sm">
+          <Icon name="chevronleft" />
+          Voltar
+        </Link>
+      </div>
       <div className="spread" style={{ alignItems: 'flex-start' }}>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 6, minWidth: 0 }}>
-          <Link to="/caixa" className="ia-btn ia-btn--ghost ia-btn--sm caixa__back" style={{ alignSelf: 'flex-start' }}>
-            <Icon name="chevronleft" />
-            Voltar
-          </Link>
-          <h2 className="h-title">{subjectOf(item)}</h2>
+          <h2 className="h-title detail__subject">{subjectOf(item)}</h2>
           <span className="t-small ia-muted">
             {senderName(item.sender)}, <span className="ia-num">{formatDateTime(item.received_at)}</span>
           </span>
@@ -266,15 +269,7 @@ function DetailPane({ emailId, now }: { emailId: string; now: Date }) {
         </div>
       </div>
 
-      {body ? (
-        <p className="t-body" style={{ margin: 0, whiteSpace: 'pre-line' }}>
-          {body}
-        </p>
-      ) : (
-        <p className="t-small ia-muted" style={{ margin: 0 }}>
-          Sem texto indexado para este e-mail.
-        </p>
-      )}
+      <EmailBody emailId={emailId} />
 
       {attachments.map((doc) => (
         <div key={doc.id} className="ia-card doc-card">

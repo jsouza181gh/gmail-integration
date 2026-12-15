@@ -116,21 +116,29 @@ test('reclassify_needs_a_category_then_posts_it', async () => {
   expect(await screen.findByText(/Reclassificado como Compras/)).toBeInTheDocument()
 })
 
-test('html_in_subject_and_body_is_rendered_as_text', async () => {
+test('html_in_subject_is_rendered_as_text', async () => {
   const evil = '<img src=x onerror="window.__pwned=1">'
   load({
     detail: {
       ...emailDetail,
       item: { ...emailItem, subject: evil },
-      body: `${evil}<script>window.__pwned=2</script>`,
     },
   })
   renderApp('/caixa/e1')
   const detail = await screen.findByRole('article', { name: 'Detalhe' })
   await within(detail).findByRole('heading', { name: evil })
-  expect(detail).toHaveTextContent('<script>window.__pwned=2</script>')
   expect(document.querySelector('img[src="x"]')).toBeNull()
   expect((window as unknown as { __pwned?: number }).__pwned).toBeUndefined()
+})
+
+test('body_is_the_api_frame_document_in_a_sandbox_without_scripts', async () => {
+  load()
+  renderApp('/caixa/e1')
+  const frame = await screen.findByTitle('Corpo do e-mail')
+  expect(frame).toHaveAttribute('src', '/api/emails/e1/frame')
+  const sandbox = frame.getAttribute('sandbox') ?? ''
+  expect(sandbox).not.toContain('allow-scripts')
+  expect(sandbox).not.toContain('allow-forms')
 })
 
 test('download_gets_a_link_then_navigates_and_failure_shows_error', async () => {
@@ -173,12 +181,6 @@ test('approve_waits_for_undo_window_z_cancels_otherwise_sends', async () => {
   await user.click(screen.getByRole('button', { name: /Aprovar/ }))
   expect(sent).toEqual([])
   await waitFor(() => expect(sent).toEqual([{ ids: [action.id] }]))
-})
-
-test('missing_body_has_placeholder', async () => {
-  load({ detail: { ...emailDetail, body: null, attachments: [], actions: [] } })
-  renderApp('/caixa/e1')
-  expect(await screen.findByText('Sem texto indexado para este e-mail.')).toBeInTheDocument()
 })
 
 test('empty_mailbox_shows_empty_state', async () => {

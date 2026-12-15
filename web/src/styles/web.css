@@ -74,6 +74,8 @@ button.ia-bottomnav__item { border: 0; background: none; cursor: pointer; }
 .chat-page { display: flex; flex-direction: column; min-height: 100vh; max-width: 780px; margin: 0 auto; }
 /* Model picker and "Nova conversa" stay reachable while scrolling a long conversation. */
 .chat-head { position: sticky; top: 0; z-index: 5; display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding: 24px 24px 12px; background: var(--bg); }
+.chat-head__tools { flex-wrap: nowrap; }
+.chat-back { display: none; }
 .chat-main { flex: 1 1 auto; display: flex; flex-direction: column; gap: 20px; padding: 12px 24px 16px; }
 .chat-thread { display: flex; flex-direction: column; gap: 20px; }
 .chat-user { align-self: flex-end; max-width: 80%; background: var(--surface-3); border-radius: 16px 16px 4px 16px; padding: 10px 14px; display: flex; flex-direction: column; gap: 4px; white-space: pre-wrap; overflow-wrap: anywhere; }
@@ -115,7 +117,6 @@ button.ia-bottomnav__item { border: 0; background: none; cursor: pointer; }
 .chat-composer__rec { flex: 1 1 0; display: flex; align-items: center; gap: 8px; min-height: 40px; font-size: 14px; color: var(--ink-muted); }
 .chat-rec-dot { width: 10px; height: 10px; border-radius: 9999px; background: var(--danger); }
 .chat-round { border-radius: 9999px; }
-.chat-head__title { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
 .chat-model { display: inline-flex; align-items: center; gap: 4px; height: 32px; padding: 0 10px 0 12px; border-radius: var(--radius-full); border: 1px solid var(--line); background: var(--bg); color: var(--ink-muted); font: 400 13px/18px var(--font-sans); }
 .chat-model select { all: unset; max-width: 11rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink); cursor: pointer; }
 .chat-model svg { width: 14px; height: 14px; color: var(--ink-subtle); pointer-events: none; }
@@ -123,21 +124,37 @@ button.ia-bottomnav__item { border: 0; background: none; cursor: pointer; }
 @media (max-width: 639px) {
   .chat-head { padding: 16px 16px 8px; }
   .chat-main { padding: 8px 16px 16px; }
-  .chat-foot { padding: 8px 16px 16px; bottom: var(--nav-bottom-height); }
   .chat-user { max-width: 90%; }
-  .chat-head h1, .chat-conv { display: none; }
+  .chat-head h1, .chat-conv, .chat-new__text { display: none; }
+  .chat-head__tools { flex: 1 1 0; }
+  .chat-head .chat-model { margin-right: auto; }
+  .chat-back { display: inline-flex; }
+  .chat-composer__input { font-size: 16px; } /* under 16px iOS zooms the page on focus */
 }
 
 /* Caixa: list + detail on wide screens; one pane at a time below 900px */
 .detail { display: flex; flex-direction: column; gap: 16px; padding: 24px; }
-.caixa__back { display: none; }
+.detail > * { flex-shrink: 0; } /* the full-screen phone pane has a fixed height: never squash the e-mail */
+.caixa__bar { display: none; }
+.detail__subject { overflow-wrap: anywhere; }
 .doc-card { display: flex; align-items: center; gap: 12px; background: var(--surface); }
 .doc-card__icon { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 12px; background: var(--raised); flex: none; }
 .doc-card__text { display: flex; flex-direction: column; flex: 1 1 0; min-width: 0; }
+.doc-card .h-heading { overflow-wrap: anywhere; }
+/* E-mail body: Gmail's HTML on its own white page (ui/EmailBody.tsx) */
+.email-frame { display: block; width: 100%; border: 0; border-radius: var(--radius-md); background: #fff; }
+/* Below 900px the list stays put and the e-mail opens over it, full screen. */
 @media (max-width: 899px) {
   .caixa:not(.caixa--detail) .split__detail { display: none; }
-  .caixa--detail .split__list, .caixa--detail .caixa__filters { display: none; }
-  .caixa--detail .caixa__back { display: inline-flex; }
+  .caixa--detail .split__detail {
+    position: fixed; inset: 0; z-index: 30; border-radius: 0; padding: 0 16px calc(24px + env(safe-area-inset-bottom));
+    overflow-y: auto; overscroll-behavior: contain; background: var(--bg);
+  }
+  .caixa--detail .caixa__bar {
+    display: flex; position: sticky; top: 0; z-index: 1; margin: 0 -16px; padding: 10px 8px;
+    background: var(--bg); border-bottom: 1px solid var(--line);
+  }
+  body:has(.caixa--detail) { overflow: hidden; }
 }
 
 /* Aprovações */
@@ -148,6 +165,8 @@ button.ia-bottomnav__item { border: 0; background: none; cursor: pointer; }
 .group-card__warn { padding: 10px 16px; border-bottom: 1px solid var(--line); }
 .group-card__item { grid-template-columns: auto 1fr auto auto; align-items: center; cursor: default; }
 .group-card__item:hover { background: var(--raised); }
+/* The page ends 16px under the bar, the same gap it keeps while sticky, so it doesn't jump at the bottom. */
+.page:has(> .batch-bar) { padding-bottom: 16px; }
 .batch-bar { position: sticky; bottom: 16px; display: flex; flex-wrap: wrap; align-items: center; gap: 12px; box-shadow: var(--shadow-raised); background: var(--raised); }
 
 /* Documentos */
@@ -227,11 +246,19 @@ button.ia-bottomnav__item { border: 0; background: none; cursor: pointer; }
 /* Phones: the bottom nav is fixed, so anything sticky to the bottom sits above it. */
 @media (max-width: 639px) {
   .batch-bar { position: static; } /* phones: last block of the page, never floating over the list */
-  /* The composer sticks right above the nav: main reserves only the nav height here (not
-     the extra 16px of other pages), or the composer jumps up at the end of the scroll.
-     100dvh ignores the browser toolbars. */
-  .shell__main:has(.chat-page) { padding-bottom: var(--nav-bottom-height); }
-  .chat-page { min-height: calc(100dvh - var(--nav-bottom-height)); }
+  /* The chat is a full screen of its own: no bottom nav, the header and the composer
+     fixed, only the messages scroll. It follows the visible viewport (Chat/index.tsx),
+     so the composer sits right above the on-screen keyboard. */
+  .shell--chat .shell__bottom { display: none; }
+  .shell--chat .shell__main { padding-bottom: 0; }
+  body:has(.shell--chat) { overflow: hidden; overscroll-behavior: none; }
+  .chat-page {
+    position: fixed; left: 0; right: 0; top: var(--vv-top, 0px); height: var(--vv-height, 100dvh);
+    min-height: 0; z-index: 25; background: var(--bg);
+  }
+  .chat-head, .chat-foot { position: static; flex: none; }
+  .chat-main { flex: 1 1 0; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+  .chat-foot { padding: 8px 16px calc(12px + env(safe-area-inset-bottom)); }
 }
 
 /* Floating chat button (phones only; hidden on /chat). Figma: Chat FAB, "balão + faísca". */

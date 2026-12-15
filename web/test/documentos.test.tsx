@@ -122,17 +122,29 @@ test('empty_list_has_message', async () => {
   expect(await screen.findByText('Nenhum documento indexado ainda.')).toBeInTheDocument()
 })
 
-test('password_protected_footer_counts_only_encrypted', async () => {
+test('password_chip_lists_encrypted_and_downloads_them', async () => {
   load(docs, [skipped('encrypted', 20), skipped('encrypted', 21), skipped('too_large', 22)])
+  let linked = 0
+  server.use(
+    http.post('/api/documents/:id/link', ({ params }) => {
+      linked = Number(params.id)
+      return json({ url: `/api/documents/${String(params.id)}/download?t=x`, expires_in: 60 } as never)
+    }),
+  )
+  const user = userEvent.setup()
   renderApp('/documentos')
-  expect(
-    await screen.findByText('2 documentos estão protegidos por senha e não puderam ser lidos.'),
-  ).toBeInTheDocument()
+  await user.click(await screen.findByRole('button', { name: 'Com senha 2' }))
+  await waitFor(() => expect(rows()).toHaveLength(2))
+  // the class chips keep their counts while the password filter is on
+  expect(screen.getByRole('button', { name: 'Todos 5' })).toBeInTheDocument()
+  expect(screen.queryByText(/protegidos por senha/)).not.toBeInTheDocument()
+  await user.click(within(rows()[0]!).getByRole('button', { name: /^Baixar/ }))
+  await waitFor(() => expect(linked).toBe(20))
 })
 
-test('no_footer_without_encrypted_documents', async () => {
+test('no_password_chip_without_encrypted_documents', async () => {
   load(docs, [skipped('too_large', 22)])
   renderApp('/documentos')
   await screen.findByRole('button', { name: 'Todos 5' })
-  expect(screen.queryByText(/protegidos por senha/)).not.toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: /Com senha/ })).not.toBeInTheDocument()
 })

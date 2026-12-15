@@ -18,6 +18,8 @@ from src.db.models import (
 )
 from src.db.store import Store
 from tests.api_fakes import Api
+from tests.fakes import FakeService, http_error
+from tests.gmail_samples import b64
 
 T0 = datetime(2026, 11, 19, 12, 0, tzinfo=UTC)
 
@@ -103,6 +105,58 @@ def test_detail_with_attachments_actions_runs(api: Api) -> None:
     assert [a["kind"] for a in d["actions"]] == ["trash"]
     assert [r["id"] for r in d["runs"]] == [1]
     assert api.client.get("/api/emails/nope").status_code == 404
+
+
+def _frame_api(sf: sessionmaker[Session]) -> Api:
+    seed(sf)
+
+    def get(**kw: object) -> object:
+        if kw["id"] == "e2":
+            raise http_error(404)
+        if kw["id"] == "e3":
+            raise http_error(500)
+        if kw["id"] == "e0":
+            text = "Veja https://x.com/a?b=1&c=2. <b>não é tag</b>"
+            return {"id": "e0", "payload": {"mimeType": "text/plain", "body": {"data": b64(text)}}}
+        html = "<p>Oi <a href='https://x.com'>clique</a></p>"
+        return {"id": kw["id"], "payload": {"mimeType": "text/html", "body": {"data": b64(html)}}}
+
+    api = Api(sf, gmail=lambda: FakeService(messages__get=get))
+    api.login()
+    return api
+
+
+def test_frame_serves_gmail_html_with_its_own_csp(session_factory: sessionmaker[Session]) -> None:
+    api = _frame_api(session_factory)
+    r = api.client.get("/api/emails/e1/frame")
+    assert r.status_code == 200 and r.headers["content-type"].startswith("text/html")
+    assert "<p>Oi <a href='https://x.com'>clique</a></p>" in r.text
+    assert '<base target="_blank">' in r.text
+    csp = r.headers["content-security-policy"]
+    assert "default-src 'none'" in csp and "frame-ancestors 'self'" in csp
+    assert "sandbox allow-same-origin allow-popups" in csp and "allow-scripts" not in csp
+    assert r.headers["x-frame-options"] == "SAMEORIGIN"
+
+
+def test_frame_plain_text_is_escaped_and_linkified(session_factory: sessionmaker[Session]) -> None:
+    api = _frame_api(session_factory)
+    body = api.client.get("/api/emails/e0/frame").text
+    assert '<a href="https://x.com/a?b=1&amp;c=2">https://x.com/a?b=1&amp;c=2</a>.' in body
+    assert "&lt;b&gt;não é tag&lt;/b&gt;" in body
+
+
+def test_frame_gone_unknown_and_gmail_down(session_factory: sessionmaker[Session]) -> None:
+    api = _frame_api(session_factory)
+    gone = api.client.get("/api/emails/e2/frame")
+    assert gone.status_code == 410 and "não existe mais no Gmail" in gone.text
+    assert api.client.get("/api/emails/nope/frame").status_code == 404
+    down = api.client.get("/api/emails/e3/frame")  # Gmail failing: the stored text
+    assert down.status_code == 200 and "corpo 3" in down.text
+
+
+def test_other_pages_still_deny_framing(api: Api) -> None:
+    r = api.client.get("/api/emails/e1")
+    assert r.headers["x-frame-options"] == "DENY" and "frame-ancestors 'none'" in r.headers["content-security-policy"]
 
 
 def test_reclassify(api: Api) -> None:
