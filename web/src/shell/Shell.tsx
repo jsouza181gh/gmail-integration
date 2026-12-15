@@ -18,6 +18,8 @@ export function Shell() {
   const [moreOpen, setMoreOpen] = useState(false)
   const { pathname } = useLocation()
   const fab = !(pathname === '/chat' || pathname.startsWith('/chat/'))
+  // The chat collapses the side menu to icons; the toggle opens it while there.
+  const [navOpen, setNavOpen] = useState(false)
   useThemeSync(me.data?.theme_mode, me.data?.theme_accent)
 
   // a new screen starts at its top (the browser keeps the old scroll otherwise);
@@ -45,6 +47,8 @@ export function Shell() {
           username={me.data?.username ?? ''}
           admin={me.data?.role === 'admin'}
           onSignOut={() => void signOut()}
+          collapsed={!fab && !navOpen}
+          onToggle={fab ? undefined : () => setNavOpen((v) => !v)}
         />
       </div>
       <main className="shell__main">

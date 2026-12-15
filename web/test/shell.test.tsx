@@ -110,3 +110,23 @@ test('chat_button_opens_the_chat_and_hides_there', async () => {
   expect(await screen.findByLabelText('Mensagem')).toBeInTheDocument()
   expect(screen.queryByRole('link', { name: 'Abrir o chat' })).not.toBeInTheDocument()
 })
+
+test('chat_collapses_the_side_menu_and_the_toggle_opens_it', async () => {
+  signedIn([])
+  const user = userEvent.setup()
+  renderApp('/chat')
+  const nav = (await screen.findAllByRole('navigation', { name: 'Principal' }))[0]!
+  expect(nav).toHaveClass('sn--collapsed')
+  await user.click(screen.getByRole('button', { name: 'Expandir menu' }))
+  expect(nav).not.toHaveClass('sn--collapsed')
+  await user.click(screen.getByRole('button', { name: 'Recolher menu' }))
+  expect(nav).toHaveClass('sn--collapsed')
+})
+
+test('other_screens_keep_the_full_menu_without_toggle', async () => {
+  signedIn([])
+  renderApp('/')
+  const nav = (await screen.findAllByRole('navigation', { name: 'Principal' }))[0]!
+  expect(nav).not.toHaveClass('sn--collapsed')
+  expect(screen.queryByRole('button', { name: 'Expandir menu' })).toBeNull()
+})

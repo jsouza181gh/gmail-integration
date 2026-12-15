@@ -48,14 +48,19 @@ export function SideNav({
   username,
   admin,
   onSignOut,
+  collapsed = false,
+  onToggle,
 }: {
   pending: number
   username: string
   admin: boolean
   onSignOut: () => void
+  /** Icons only (the chat wants the room); onToggle shows the expand/collapse button. */
+  collapsed?: boolean
+  onToggle?: () => void
 }) {
   return (
-    <nav className="ia-sidenav sn" aria-label="Principal">
+    <nav className={collapsed ? 'ia-sidenav sn sn--collapsed' : 'ia-sidenav sn'} aria-label="Principal">
       <div className="ia-sidenav__brand">
         <CrivoMark size={30} className="sn-mark" />
         <CrivoWordmark height={22} className="sn-txt" />
@@ -67,6 +72,18 @@ export function SideNav({
       {[...SYSTEM_ITEMS, ...(admin ? [ADMIN_ITEM] : [])].map((item) => (
         <Item key={item.to} item={item} />
       ))}
+      {onToggle ? (
+        <button
+          type="button"
+          className="ia-sidenav__item sn-toggle"
+          aria-label={collapsed ? 'Expandir menu' : 'Recolher menu'}
+          title={collapsed ? 'Expandir menu' : 'Recolher menu'}
+          onClick={onToggle}
+        >
+          <Icon name={collapsed ? 'panelopen' : 'panelclose'} size={18} />
+          <span className="sn-txt">Recolher menu</span>
+        </button>
+      ) : null}
       <div className="sn-foot">
         <span className="sn-avatar" aria-hidden="true">
           {username.slice(0, 1).toUpperCase()}

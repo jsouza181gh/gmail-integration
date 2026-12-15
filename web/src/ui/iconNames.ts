@@ -43,3 +43,5 @@ export type IconName =
   | 'settings'
   | 'users'
   | 'copy'
+  | 'panelopen'
+  | 'panelclose'

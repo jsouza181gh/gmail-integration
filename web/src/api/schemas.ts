@@ -363,6 +363,7 @@ export const CardItem = z.object({
   title: str,
   subtitle: str,
   status: strN,
+  action_kind: strN.default(null),
 })
 export type CardItem = z.infer<typeof CardItem>
 

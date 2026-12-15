@@ -17,13 +17,29 @@ export interface CardHandlers {
   onAdjust: (cardId: number) => Promise<void>
 }
 
+// SuggestedAction.status, as the Aprovações screen says it.
+const SUGGESTION_STATUS: Record<string, string> = {
+  pending: 'Pendente',
+  approved: 'Aprovada',
+  executed: 'Feita',
+  rejected: 'Recusada',
+  failed: 'Falhou',
+}
+
+export function suggestionStatus(status: string): string {
+  return SUGGESTION_STATUS[status] ?? status
+}
+
 const SCOPES: Record<string, string> = {
   classification: 'ao classificar e-mails',
   decision: 'ao sugerir ações',
 }
 
 function Outcome({ card }: { card: ChatCard }) {
-  if (card.status === 'confirmed') return <Badge tone="accent">Confirmada</Badge>
+  if (card.status === 'confirmed') {
+    // a suggestions card confirmed with "Recusar todas" was a refusal, not an approval
+    return card.verdict === 'reject' ? <Badge>Recusada</Badge> : <Badge tone="accent">Confirmada</Badge>
+  }
   if (card.status === 'cancelled') return <Badge>Cancelada</Badge>
   if (card.status === 'failed') {
     return (
@@ -226,15 +242,22 @@ function ActionsCard({ card, h }: { card: ChatCard; h: CardHandlers }) {
   return (
     <Shell label={batch ?? (n === 1 ? 'Sugestão' : `${n} sugestões`)} card={card}>
       <div className="chat-card__list">
-        {pg.slice.map((it) => (
-          <div key={it.action_id} className="ia-row chat-card__item">
-            <span className="chat-card__text">
-              <span className="truncate">{it.title}</span>
-              <span className="t-small ia-muted truncate">{it.subtitle}</span>
-            </span>
-            {it.status && it.status !== 'pending' ? <Badge>{it.status}</Badge> : null}
-          </div>
-        ))}
+        {pg.slice.map((it) => {
+          const kind = it.action_kind ? actionKind(it.action_kind).label : null
+          return (
+            <div key={it.action_id} className="ia-row chat-card__item">
+              {kind ? <span className="chat-card__kind">{kind}</span> : null}
+              <span className="chat-card__text">
+                <span className="truncate">{it.title}</span>
+                <span className="t-small ia-muted truncate">
+                  {kind ? <span className="chat-card__kind-inline">{`${kind} · `}</span> : null}
+                  {it.subtitle}
+                </span>
+              </span>
+              {it.status ? <span className="t-small ia-muted chat-card__status">{suggestionStatus(it.status)}</span> : null}
+            </div>
+          )
+        })}
       </div>
       <Pagination page={pg.page} total={pg.total} onPage={pg.setPage} compact label="Páginas das sugestões" />
       {card.comment ? <p className="t-small ia-muted" style={{ margin: 0 }}>{`Comentário: ${card.comment}`}</p> : null}

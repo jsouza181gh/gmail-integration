@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { messageAudioUrl } from '../../api/endpoints'
 import type { ChatMessage } from '../../api/schemas'
 import { renderMarkdown } from '../../lib/markdown'
+import { CrivoMark } from '../../ui/Brand'
 import { Icon } from '../../ui/Icon'
 import { CardView, type CardHandlers } from './cards'
 import { duration } from './Composer'
@@ -44,8 +45,11 @@ function AssistantMessage({ m, h, onRetry }: { m: ChatMessage; h: CardHandlers; 
   const live = m.status === 'queued' || m.status === 'running'
   return (
     <div className="chat-bot">
-      <span className="chat-bot__avatar" aria-hidden="true">
-        <Icon name="bot" />
+      <span className="chat-bot__who" aria-hidden="true">
+        <span className="chat-bot__avatar">
+          <CrivoMark size={18} />
+        </span>
+        <span className="chat-bot__name">Crivo</span>
       </span>
       <div className="chat-bot__body">
         {m.text ? <div className="t-body chat-md">{renderMarkdown(m.text)}</div> : null}

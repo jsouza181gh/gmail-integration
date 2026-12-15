@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
+import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { canRecord, MAX_RECORDING_MS, startRecording, type Recording } from '../../lib/recorder'
 import { Icon } from '../../ui/Icon'
 
@@ -16,9 +16,11 @@ interface Props {
   onSend: (text: string) => Promise<boolean>
   onAudio: (wav: Blob) => Promise<boolean>
   onError: (message: string) => void
+  /** Rendered before the text field (the model pill). */
+  leading?: ReactNode
 }
 
-export function Composer({ text, onText, busy, onSend, onAudio, onError }: Props) {
+export function Composer({ text, onText, busy, onSend, onAudio, onError, leading }: Props) {
   const [recording, setRecording] = useState<Recording | null>(null)
   const [elapsed, setElapsed] = useState(0)
   const [sending, setSending] = useState(false)
@@ -84,7 +86,7 @@ export function Composer({ text, onText, busy, onSend, onAudio, onError }: Props
   }
 
   return (
-    <div className="chat-composer">
+    <div className={text ? 'chat-composer chat-composer--typing' : 'chat-composer'}>
       {recording ? (
         <>
           <button type="button" className="ia-btn ia-btn--ghost ia-btn--icon chat-round" aria-label="Descartar áudio" onClick={discard}>
@@ -105,6 +107,7 @@ export function Composer({ text, onText, busy, onSend, onAudio, onError }: Props
         </>
       ) : (
         <>
+          {leading}
           <label className="chat-composer__field">
             <textarea
               ref={box}

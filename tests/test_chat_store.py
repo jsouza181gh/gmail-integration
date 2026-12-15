@@ -98,7 +98,7 @@ def test_turn_view_resolves_item_titles(
     store.add_card(turn.assistant.id, "audio", ActionsDraft(action_ids=(), verdict="reject"))
     emails, docs, actions = store.turn(turn.assistant.id).assistant.cards
     assert (emails.kind, emails.status) == ("emails", "info")
-    assert emails.items[0].title == "Boleto Light" and "light.com" in emails.items[0].subtitle
+    assert emails.items[0].title == "Boleto Light" and emails.items[0].subtitle == "Light"
     assert docs.items[0].title == "Boleto Light novembro"
     assert docs.items[0].attachment_id == 1 and "boleto" in docs.items[0].subtitle
     assert (actions.status, actions.channel, actions.verdict) == ("proposed", "audio", "reject")
@@ -212,3 +212,16 @@ def test_settle_releases_at_once_when_everything_already_ran(
     assert store.turn(turn.assistant.id).user.text == (
         f"[evento] Cartão #{card} concluído: 2 e-mail(s) apagado(s)."
     )
+
+
+def test_action_items_carry_kind_and_sender_name(
+    store: ChatStore, session_factory: sessionmaker[Session]
+) -> None:
+    add_email(session_factory, "m0", subject="Spam", sender="Equipe Hashtag <x@hashtag.com>")
+    add_email(session_factory, "m1", subject="Spam 2", sender="a@b.c")
+    conv, card, ids = _approved_card(store, session_factory, n=2, batch=False)
+    (_, bot) = store.messages(conv)
+    item, bare = bot.cards[0].items
+    assert (item.title, item.subtitle, item.action_kind, item.status) == (
+        "Spam", "Equipe Hashtag", "trash", "approved")
+    assert bare.subtitle == "a@b.c"
