@@ -541,6 +541,12 @@ class User(Base):
     # Lockout of this login target: failures from several IPs lock the user, not the whole site
     locked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     lock_cleared_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # Panel look, per account (every device): dark | light | auto, plus the accent hex the
+    # front turns into the whole ember-* scale (src: web/src/lib/theme.ts)
+    theme_mode: Mapped[str] = mapped_column(String(8), nullable=False, default="dark",
+                                            server_default="dark")
+    theme_accent: Mapped[str] = mapped_column(String(7), nullable=False, default="#ff6b35",
+                                              server_default="#ff6b35")
 
 
 class Invite(Base):
