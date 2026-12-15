@@ -4,13 +4,15 @@ import { useNavigate, useSearchParams } from 'react-router'
 import * as api from '../../api/endpoints'
 import { ApiError } from '../../api/errors'
 import type { ChatMessage } from '../../api/schemas'
-import { formatWhen } from '../../lib/format'
+import { CrivoMark } from '../../ui/Brand'
 import { Empty } from '../../ui/Empty'
 import { Icon } from '../../ui/Icon'
 import { useToast } from '../../ui/Toast'
 import type { CardHandlers } from './cards'
 import { Composer } from './Composer'
+import { ConversationList, ConversationSheet } from './Conversations'
 import { MessageList } from './MessageList'
+import { ModelPicker } from './ModelPicker'
 import { useChat } from './useChat'
 
 function why(err: unknown, fallback: string): string {
@@ -37,6 +39,12 @@ function writeModel(model: string | null) {
 }
 
 const LIVE = new Set(['queued', 'running'])
+
+const SUGGESTIONS = [
+  'O que tenho para aprovar?',
+  'Boletos que vencem esta semana',
+  'Resuma o que chegou hoje',
+]
 
 /** Toasts each model call that failed while an answer was in flight, and the
  * answer's own failure - only when the user pinned a model for the turn (in
@@ -142,75 +150,83 @@ export default function Chat() {
     },
   }
 
+  const [sheet, setSheet] = useState(false)
+  const newConv = () => void attempt(chat.newConversation, 'Não foi possível abrir uma conversa.')
+  const send = (t: string) => attempt(() => chat.send(t, chosen), 'Não foi possível enviar.')
+  const empty = !chat.loading && !chat.loadError && chat.messages.length === 0
+  const title = chat.conversations.find((c) => c.id === chat.current)?.title ?? 'Nova conversa'
+  const list = {
+    conversations: chat.conversations,
+    current: chat.current,
+    now,
+    onSelect: chat.select,
+    onNew: newConv,
+  }
+
   return (
     <div className="chat-page">
-      <header className="chat-head">
-        <h1 className="h-heading">Chat</h1>
-        <span className="toolbar chat-head__tools">
-          <label className="chat-model" title="Modelo do chat: Auto tenta do melhor ao mais leve">
-            <span>Modelo:</span>
-            <select aria-label="Modelo" value={chosen ?? ''} onChange={(e) => pickModel(e.target.value || null)}>
-              <option value="">Auto</option>
-              {(models.data?.models ?? []).map((m) => (
-                <option key={m} value={m}>
-                  {m}
-                </option>
-              ))}
-            </select>
-            <Icon name="chevrondown" />
-          </label>
-          {chat.conversations.length > 1 ? (
-            <label className="ia-input ia-input--dark chat-conv" style={{ height: 32 }}>
-              <select
-                aria-label="Conversa"
-                value={chat.current ?? ''}
-                onChange={(e) => chat.select(Number(e.target.value))}
-              >
-                {chat.conversations.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {`${c.title ?? 'Sem título'} · ${formatWhen(c.updated_at, now)}`}
-                  </option>
-                ))}
-              </select>
-            </label>
-          ) : null}
+      <aside className="chat-side" aria-label="Histórico">
+        <ConversationList {...list} />
+      </aside>
+      <div className={empty ? 'chat-col chat-col--empty' : 'chat-col'}>
+        <header className="chat-head">
+          <button type="button" className="ia-btn ia-btn--ghost ia-btn--icon chat-round chat-back" aria-label="Voltar" onClick={back}>
+            <Icon name="chevronleft" size={22} />
+          </button>
+          <h1 className="h-heading chat-title truncate">{title}</h1>
           <button
             type="button"
-            className="ia-btn ia-btn--sm chat-new"
-            aria-label="Nova conversa"
-            onClick={() => void attempt(chat.newConversation, 'Não foi possível abrir uma conversa.')}
+            className="chat-title-btn"
+            aria-label={`Trocar de conversa: ${title}`}
+            onClick={() => setSheet(true)}
           >
-            <Icon name="plus" />
-            <span className="chat-new__text">Nova conversa</span>
+            <span className="truncate">{title}</span>
+            <Icon name="chevrondown" />
           </button>
-          <button type="button" className="ia-btn ia-btn--ghost ia-btn--sm chat-back" onClick={back}>
-            Voltar
+          <button type="button" className="ia-btn ia-btn--icon chat-round chat-new" aria-label="Nova conversa" onClick={newConv}>
+            <Icon name="plus" size={18} />
           </button>
-        </span>
-      </header>
+        </header>
 
-      <main className="chat-main">
-        {chat.loadError ? <Empty text="Não foi possível carregar a conversa." /> : null}
-        {!chat.loading && !chat.loadError && chat.messages.length === 0 ? (
-          <Empty text="Pergunte sobre seus e-mails e documentos, peça o que tem para aprovar ou dite uma regra." />
-        ) : null}
-        <MessageList
-          messages={chat.messages}
-          h={h}
-          onRetry={(id) => void attempt(() => chat.retry(id), 'Não foi possível tentar de novo.')}
-        />
-      </main>
+        <main className="chat-main">
+          {chat.loadError ? <Empty text="Não foi possível carregar a conversa." /> : null}
+          {empty ? (
+            <div className="chat-hello">
+              <span className="chat-hello__mark" aria-hidden="true">
+                <CrivoMark size={28} />
+              </span>
+              <h2 className="chat-hello__title">Como posso ajudar com seus e-mails?</h2>
+              <p className="ia-muted">Pergunte sobre e-mails e documentos, veja o que tem para aprovar ou dite uma regra.</p>
+              <div className="chat-hello__chips">
+                {SUGGESTIONS.map((t) => (
+                  <button key={t} type="button" className="ia-btn chat-round" disabled={chat.busy} onClick={() => void send(t)}>
+                    {t}
+                  </button>
+                ))}
+              </div>
+            </div>
+          ) : null}
+          <MessageList
+            messages={chat.messages}
+            h={h}
+            onRetry={(id) => void attempt(() => chat.retry(id), 'Não foi possível tentar de novo.')}
+          />
+        </main>
 
-      <footer className="chat-foot">
-        <Composer
-          text={text}
-          onText={setText}
-          busy={chat.busy}
-          onSend={(t) => attempt(() => chat.send(t, chosen), 'Não foi possível enviar.')}
-          onAudio={(wav) => attempt(() => chat.sendAudio(wav, chosen), 'Não foi possível enviar o áudio.')}
-          onError={(m) => toast.show(m)}
-        />
-      </footer>
+        <footer className="chat-foot">
+          <Composer
+            text={text}
+            onText={setText}
+            busy={chat.busy}
+            onSend={send}
+            onAudio={(wav) => attempt(() => chat.sendAudio(wav, chosen), 'Não foi possível enviar o áudio.')}
+            onError={(m) => toast.show(m)}
+            leading={<ModelPicker models={models.data?.models ?? []} value={chosen} onPick={pickModel} />}
+          />
+          <p className="t-small ia-subtle chat-hint">Enter envia · Shift + Enter quebra a linha</p>
+        </footer>
+      </div>
+      {sheet ? <ConversationSheet {...list} onClose={() => setSheet(false)} /> : null}
     </div>
   )
 }

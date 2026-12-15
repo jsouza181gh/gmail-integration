@@ -7,6 +7,7 @@ method is its own transaction.
 """
 from collections.abc import Callable, Sequence
 from datetime import UTC, datetime
+from email.utils import parseaddr
 
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session, sessionmaker
@@ -80,13 +81,20 @@ class ConversationRow(Schema):
     busy: bool
 
 
+def _sender_name(sender: str | None) -> str:
+    """"Equipe Hashtag <x@y.com>" -> "Equipe Hashtag"; a bare address stays as is."""
+    name, address = parseaddr(sender or "")
+    return name.strip() or address or (sender or "")
+
+
 class CardItemView(Schema):
     email_id: str | None
     action_id: int | None
     attachment_id: int | None
     title: str
-    subtitle: str
+    subtitle: str  # sender's name for e-mails and suggestions; type and size for documents
     status: str | None  # suggestion status for action items
+    action_kind: str | None = None  # archive, trash...: the panel names it in Portuguese
 
 
 class RuleView(Schema):
@@ -674,20 +682,20 @@ class ChatStore:
             select(Attachment).where(Attachment.id.in_(attachment_ids)))}
         out: list[CardItemView] = []
         for i in items:
-            title, subtitle, status = "(não encontrado)", "", None
+            title, subtitle, status, kind = "(não encontrado)", "", None, None
             if i.email_id is not None and (e := emails.get(i.email_id)) is not None:
-                title, subtitle = e.subject or "(sem assunto)", e.sender or ""
+                title, subtitle = e.subject or "(sem assunto)", _sender_name(e.sender)
             elif i.action_id is not None and (a := actions.get(i.action_id)) is not None:
                 e = emails.get(a.email_id)
                 title = (e.subject if e else None) or "(sem assunto)"
-                subtitle = f"{a.kind} · {(e.sender if e else None) or ''}"
-                status = a.status
+                subtitle = _sender_name(e.sender if e else None)
+                status, kind = a.status, a.kind
             elif i.attachment_id is not None and (d := docs.get(i.attachment_id)) is not None:
                 title = d.title or d.filename
                 subtitle = f"{d.doc_type or d.mime_type} · {_size(d.size)}"
             out.append(CardItemView(email_id=i.email_id, action_id=i.action_id,
                                     attachment_id=i.attachment_id, title=title,
-                                    subtitle=subtitle, status=status))
+                                    subtitle=subtitle, status=status, action_kind=kind))
         return out
 
     # --- reads ------------------------------------------------------------------

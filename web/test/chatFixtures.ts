@@ -76,7 +76,7 @@ export const actionsCard = card({
   verdict: 'reject',
   comment: 'não quero isso',
   items: [
-    { email_id: null, action_id: 7, attachment_id: null, title: '50% off', subtitle: 'trash · ofertas@loja.com', status: 'pending' },
+    { email_id: null, action_id: 7, attachment_id: null, title: '50% off', subtitle: 'Loja', status: 'pending', action_kind: 'trash' },
   ],
 })
 
@@ -85,7 +85,7 @@ export const emailsCard = card({
   kind: 'emails',
   status: 'info',
   items: [
-    { email_id: 'e1', action_id: null, attachment_id: null, title: 'Sua conta chegou', subtitle: 'Light <c@light.com>', status: null },
+    { email_id: 'e1', action_id: null, attachment_id: null, title: 'Sua conta chegou', subtitle: 'Light <c@light.com>', status: null, action_kind: null },
   ],
 })
 
@@ -94,7 +94,7 @@ export const documentsCard = card({
   kind: 'documents',
   status: 'info',
   items: [
-    { email_id: null, action_id: null, attachment_id: 3, title: 'Boleto Light novembro/2026', subtitle: 'boleto · 41 KB', status: null },
+    { email_id: null, action_id: null, attachment_id: 3, title: 'Boleto Light novembro/2026', subtitle: 'boleto · 41 KB', status: null, action_kind: null },
   ],
 })
 

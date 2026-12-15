@@ -63,6 +63,22 @@ test('invalid_key_banner_points_to_settings', async () => {
   expect(within(banner).getByRole('link', { name: 'Trocar a chave' })).toHaveAttribute('href', '/configuracoes')
 })
 
+test('warning_closes_and_stays_closed_for_the_session', async () => {
+  sessionStorage.clear()
+  signedIn([], 'member')
+  server.use(http.get('/api/warnings', () => json([{ kind: 'key_missing' }])))
+  const user = userEvent.setup()
+  const first = renderApp('/')
+  const banner = await screen.findByRole('region', { name: 'Avisos' })
+  await user.click(within(banner).getByRole('button', { name: 'Fechar aviso' }))
+  expect(screen.queryByRole('region', { name: 'Avisos' })).toBeNull()
+  first.unmount()
+  renderApp('/')  // same session: still closed
+  await screen.findAllByRole('navigation', { name: 'Principal' })
+  expect(screen.queryByRole('region', { name: 'Avisos' })).toBeNull()
+  sessionStorage.clear()
+})
+
 test('no_warnings_no_banner', async () => {
   signedIn([], 'member')
   renderApp('/')

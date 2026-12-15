@@ -163,7 +163,8 @@ export function useChat() {
     conversations: convs.data ?? [],
     current,
     messages,
-    loading: msgs.isLoading && current !== null,
+    // until the conversation list arrives we do not know which one to show
+    loading: convs.isLoading || (msgs.isLoading && current !== null),
     loadError: msgs.isError,
     busy: messages.some((m) => m.role === 'assistant' && LIVE.has(m.status)),
     send,

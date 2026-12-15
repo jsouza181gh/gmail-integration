@@ -25,6 +25,8 @@ import {
   Mic,
   MessageSquare,
   Monitor,
+  PanelLeftClose,
+  PanelLeftOpen,
   Paperclip,
   Pause,
   Play,
@@ -92,6 +94,8 @@ const ICONS: Record<IconName, LucideIcon> = {
   settings: Settings,
   users: Users,
   copy: Copy,
+  panelopen: PanelLeftOpen,
+  panelclose: PanelLeftClose,
 }
 
 export type { IconName }

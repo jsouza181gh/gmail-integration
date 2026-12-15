@@ -1,4 +1,5 @@
 import { useMutation } from '@tanstack/react-query'
+import { useState } from 'react'
 import { Link } from 'react-router'
 import { connectGmail } from '../api/endpoints'
 import { useWarnings } from '../api/hooks'
@@ -46,17 +47,37 @@ const COPY: Record<WarningKind, Copy> = {
   },
 }
 
+// Closing a warning hides it until the app is opened again: it is a nudge, not a setting.
+const DISMISSED = 'warnings.dismissed'
+
+function readDismissed(): WarningKind[] {
+  try {
+    const raw: unknown = JSON.parse(sessionStorage.getItem(DISMISSED) ?? '[]')
+    return Array.isArray(raw) ? raw.filter((k): k is WarningKind => typeof k === 'string' && k in COPY) : []
+  } catch {
+    return []
+  }
+}
+
 export function WarningsBanner() {
   const warnings = useWarnings()
+  const [dismissed, setDismissed] = useState<WarningKind[]>(readDismissed)
   const reconnect = useMutation({
     mutationFn: connectGmail,
     onSuccess: (out) => navigateTo(out.url),
   })
-  if (!warnings.data || warnings.data.length === 0) return null
+  const shown = (warnings.data ?? []).filter(({ kind }) => !dismissed.includes(kind))
+  if (shown.length === 0) return null
+
+  const dismiss = (kind: WarningKind) => {
+    const next = [...dismissed, kind]
+    setDismissed(next)
+    sessionStorage.setItem(DISMISSED, JSON.stringify(next))
+  }
 
   return (
     <div className="warnings" role="region" aria-label="Avisos">
-      {warnings.data.map(({ kind }) => {
+      {shown.map(({ kind }) => {
         const c = COPY[kind]
         return (
           <div key={kind} className="warnings__item" role="alert">
@@ -80,6 +101,14 @@ export function WarningsBanner() {
                 {c.cta}
               </Link>
             )}
+            <button
+              type="button"
+              className="ia-btn ia-btn--ghost ia-btn--icon ia-btn--sm warnings__close"
+              aria-label="Fechar aviso"
+              onClick={() => dismiss(kind)}
+            >
+              <Icon name="x" />
+            </button>
           </div>
         )
       })}

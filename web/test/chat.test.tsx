@@ -1,8 +1,9 @@
-import { screen, waitFor } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { afterEach, beforeEach, expect, test } from 'vitest'
 import type { ChatMessage, Turn } from '../src/api/schemas'
+import { modelFull, modelShort } from '../src/pages/Chat/ModelPicker'
 import { actionsCard, card, conversation, message, ruleCard, turn } from './chatFixtures'
 import { rule } from './fixtures'
 import { json, renderApp, signedIn } from './render'
@@ -107,6 +108,14 @@ test('actions_card_reject_all_posts_verdict', async () => {
   await waitFor(() => expect(body).toEqual({ verdict: 'reject' }))
 })
 
+test('refused_batch_says_recusada_not_confirmada', async () => {
+  const done = { ...actionsCard, status: 'confirmed' as const }
+  chatWith([message({}), message({ id: 2, role: 'assistant', text: 'Preparei.', cards: [done] })])
+  renderApp('/chat')
+  expect(await screen.findByText('Recusada')).toBeInTheDocument()
+  expect(screen.queryByText('Confirmada')).toBeNull()
+})
+
 test('failed_turn_retries_and_streams_new_answer', async () => {
   chatWith([message({}), message({ id: 2, role: 'assistant', status: 'failed', error: 'O Gemini está sobrecarregado agora.' })])
   server.use(
@@ -184,13 +193,79 @@ test('model_picker_pins_the_model_of_the_turn', async () => {
   )
   const user = userEvent.setup()
   renderApp('/chat')
-  const picker = await screen.findByLabelText('Modelo')
-  await waitFor(() => expect(screen.getByRole('option', { name: 'gemini-3.6-flash' })).toBeInTheDocument())
-  await user.type(screen.getByLabelText('Mensagem'), 'oi{Enter}')
+  await user.type(await screen.findByLabelText('Mensagem'), 'oi{Enter}')
   await waitFor(() => expect(sent).toEqual([{ text: 'oi' }]))  // automático: no model field
-  await user.selectOptions(picker, 'gemini-3.6-flash')
+  await user.click(screen.getByRole('button', { name: 'Modelo: Auto' }))
+  await user.click(await screen.findByRole('button', { name: /Gemini 3\.6 Flash/ }))
+  const pill = screen.getByRole('button', { name: 'Modelo: Gemini 3.6 Flash' })
+  expect(pill).toHaveTextContent('3.6 Flash')  // short name in the pill, full one in its label
+  expect(screen.queryByRole('dialog', { name: 'Modelo do chat' })).toBeNull()
   await user.type(screen.getByLabelText('Mensagem'), 'oi{Enter}')
   await waitFor(() => expect(sent[1]).toEqual({ text: 'oi', model: 'gemini-3.6-flash' }))
+})
+
+test('typing_marks_the_composer_so_phones_hide_the_pill', async () => {
+  chatWith([])
+  const user = userEvent.setup()
+  renderApp('/chat')
+  const box = await screen.findByLabelText('Mensagem')
+  const composer = box.closest('.chat-composer')!
+  expect(composer).not.toHaveClass('chat-composer--typing')
+  await user.type(box, 'oi')
+  expect(composer).toHaveClass('chat-composer--typing')
+  await user.clear(box)
+  expect(composer).not.toHaveClass('chat-composer--typing')
+})
+
+test('model_names_shorten_for_the_pill', () => {
+  expect(modelShort('gemini-3.5-flash-lite')).toBe('3.5 Flash Lite')
+  expect(modelFull('gemini-3.5-flash-lite')).toBe('Gemini 3.5 Flash Lite')
+})
+
+test('history_lists_conversations_by_day_and_switches', async () => {
+  signedIn()
+  const other = { ...conversation, id: 2, title: 'Regra do LinkedIn', updated_at: '2026-11-10T12:00:00Z' }
+  server.use(
+    http.get('/api/chat/conversations', () => json([conversation, other])),
+    http.get('/api/chat/conversations/1/messages', () => json([message({ text: 'primeira' })])),
+    http.get('/api/chat/conversations/2/messages', () => json([message({ id: 9, conversation_id: 2, text: 'segunda' })])),
+    http.get('/api/chat/models', () => json({ models: MODELS })),
+  )
+  const user = userEvent.setup()
+  renderApp('/chat')
+  const side = await screen.findByRole('complementary', { name: 'Histórico' })
+  expect(await screen.findByText('primeira')).toBeInTheDocument()
+  expect(within(side).getByRole('heading', { name: 'Conversas' })).toBeInTheDocument()
+  await user.click(within(side).getByRole('button', { name: /Regra do LinkedIn/ }))
+  expect(await screen.findByText('segunda')).toBeInTheDocument()
+  expect(within(side).getByRole('button', { name: /Regra do LinkedIn/ })).toHaveAttribute('aria-current', 'true')
+})
+
+test('title_opens_the_history_sheet', async () => {
+  chatWith([message({})])
+  const user = userEvent.setup()
+  renderApp('/chat')
+  await user.click(await screen.findByRole('button', { name: 'Trocar de conversa: Boleto da Light' }))
+  const sheet = screen.getByRole('dialog', { name: 'Conversas' })
+  expect(within(sheet).getByRole('button', { name: /Boleto da Light/ })).toBeInTheDocument()
+  await user.keyboard('{Escape}')
+  expect(screen.queryByRole('dialog', { name: 'Conversas' })).toBeNull()
+})
+
+test('new_conversation_shows_suggestions_that_send', async () => {
+  chatWith([])
+  const sent: unknown[] = []
+  server.use(
+    http.post('/api/chat/conversations/1/messages', async ({ request }) => {
+      sent.push(await request.json())
+      return json(turn({ status: 'done', text: 'ok' }, { text: 'O que tenho para aprovar?' }))
+    }),
+  )
+  const user = userEvent.setup()
+  renderApp('/chat')
+  expect(await screen.findByRole('heading', { name: 'Como posso ajudar com seus e-mails?' })).toBeInTheDocument()
+  await user.click(screen.getByRole('button', { name: 'O que tenho para aprovar?' }))
+  await waitFor(() => expect(sent).toEqual([{ text: 'O que tenho para aprovar?' }]), { timeout: 2000 })
 })
 
 test('failed_model_calls_are_toasted_when_the_model_was_pinned', async () => {
@@ -234,10 +309,13 @@ test('actions_card_shows_its_batch', async () => {
     id: 16, kind: 'actions', verdict: null, batch_query: 'in:spam', batch_total: 201, batch_no: 1,
     items: Array.from({ length: 3 }, (_, i) => ({
       email_id: null, action_id: 30 + i, attachment_id: null, title: `Alerta ${i}`,
-      subtitle: 'trash · googlealerts-noreply@google.com', status: 'pending',
+      subtitle: 'Google Alerts', status: i === 0 ? 'executed' : 'pending', action_kind: 'trash',
     })),
   })
   chatWith([message({}), message({ id: 2, role: 'assistant', text: 'São ~201; lote 1 de 5.', cards: [batch] })])
   renderApp('/chat')
   expect(await screen.findByText('Lote 1 de 5 · 3 de ~201 e-mails')).toBeInTheDocument()
+  expect(screen.getAllByText('Lixeira').length).toBeGreaterThan(0)  // action named in Portuguese
+  expect(screen.getByText('Feita')).toBeInTheDocument()
+  expect(screen.queryByText(/executed|trash/)).toBeNull()
 })
