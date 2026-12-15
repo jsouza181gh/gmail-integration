@@ -281,3 +281,53 @@ def test_other_events_are_not_prefixed(session_factory: sessionmaker[Session]) -
     assert event is not None
     w.handle(event.assistant.id)
     assert w.store.turn(event.assistant.id).assistant.text == "Ok."
+
+
+FAKE = "Aqui estão os documentos:\n\n[cartão #16 5 documento(s): mostrado]"
+
+
+def test_written_card_without_tool_retries_once_with_a_system_note(
+    session_factory: sessionmaker[Session],
+) -> None:
+    w = World(session_factory, [turn(FAKE), turn("Não achei a frente do RG.")])
+    t = w.store.start_turn(w.conv, text="acha a frente do RG")
+    w.handle(t.assistant.id)
+    done = w.store.turn(t.assistant.id).assistant
+    assert done.text == "Não achei a frente do RG."
+    assert len(w.caller.prompts) == 2
+    retry = w.caller.prompts[1].messages[-1].content
+    assert retry.startswith("acha a frente do RG") and "Aviso do sistema" in retry
+
+
+def test_a_fake_card_never_reaches_the_user(session_factory: sessionmaker[Session]) -> None:
+    w = World(session_factory, [turn(FAKE), turn(FAKE)])
+    t = w.store.start_turn(w.conv, text="manda de novo")
+    w.handle(t.assistant.id)
+    done = w.store.turn(t.assistant.id).assistant
+    assert "[cartão #" not in done.text
+    assert done.text == "Aqui estão os documentos:\n\nNão consegui montar o cartão desta vez. Pode pedir de novo?"
+    assert len(w.caller.prompts) == 2  # one retry, not a loop
+
+
+def test_a_real_card_keeps_the_answer_and_drops_the_echo(
+    session_factory: sessionmaker[Session],
+) -> None:
+    w = World(session_factory, [turn(FAKE)])
+    t = w.store.start_turn(w.conv, text="regra pra loja")
+    w.store.add_card(t.assistant.id, "chat", RuleDraft(
+        name="lixo", action="trash", sender_domain="loja.com", affected=1))
+    w.handle(t.assistant.id)
+    done = w.store.turn(t.assistant.id).assistant
+    assert done.text == "Aqui estão os documentos:"
+    assert len(w.caller.prompts) == 1
+
+
+def test_history_drops_card_notes_the_model_wrote(session_factory: sessionmaker[Session]) -> None:
+    w = World(session_factory, [turn(FAKE), turn("ok"), turn("Certo.")])
+    first = w.store.start_turn(w.conv, text="docs")
+    w.handle(first.assistant.id)
+    w.store.finish(first.assistant.id, FAKE)  # an answer saved before this fix
+    second = w.store.start_turn(w.conv, text="e agora?")
+    w.handle(second.assistant.id)
+    past = w.caller.prompts[-1].messages[2].content
+    assert past == "Aqui estão os documentos:"

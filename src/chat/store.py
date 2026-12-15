@@ -5,6 +5,7 @@ assistant message through queued -> running -> done | failed and adds the
 cards its tools propose (`add_card` satisfies `ports.CardSink`). Every
 method is its own transaction.
 """
+import re
 from collections.abc import Callable, Sequence
 from datetime import UTC, datetime
 from email.utils import parseaddr
@@ -44,6 +45,9 @@ from src.llm.types import Schema
 
 TEXT_MAX = 4000
 TITLE_MAX = 60
+# How history() shows a card to the model. When the model writes one itself
+# it is a fake: no card behind it.
+FAKE_CARD = re.compile(r"\[cartão #\d+[^\]\n]*\]")
 HISTORY_LIMIT = 20
 REFS_MAX = 20  # stored per answer
 REFS_SHOWN = 10  # rendered in the history
@@ -488,7 +492,9 @@ class ChatStore:
                 refs.setdefault(r.message_id, []).append(r)
         lines: list[HistoryTurn] = []
         for m in reversed(rows):
-            text = m.text
+            # Card notes in a saved answer were written by the model, not by us (see
+            # FAKE_CARD): drop them so it does not learn to imitate them.
+            text = FAKE_CARD.sub("", m.text).strip() if m.role == "assistant" else m.text
             notes = [
                 f"[cartão #{c.id} {self._summary_of(c)}: {STATUS_PT.get(c.status, c.status)}]"
                 for c in cards.get(m.id, ())
