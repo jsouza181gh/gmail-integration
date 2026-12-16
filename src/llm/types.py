@@ -1,6 +1,6 @@
 """Typed contracts of the LLM gateway."""
 import json
-from collections.abc import Callable, Sequence
+from collections.abc import AsyncIterator, Callable, Sequence
 from typing import Literal, Protocol, Self, runtime_checkable
 
 from langchain_core.messages import BaseMessage
@@ -121,6 +121,19 @@ class StructuredResult[T: BaseModel](Schema):
     usage: TokenUsage
 
 
+class TextResult(Schema):
+    """A plain-text answer (streamed while it was written)."""
+
+    text: str
+    model: str
+    usage: TokenUsage
+
+
+# Hears the answer written so far (the whole text, not the delta) while the
+# model streams it; a new attempt starts again from "".
+type OnText = Callable[[str], None]
+
+
 class AssistantTurn(Schema):
     """One model turn of a tool-calling conversation."""
 
@@ -165,7 +178,14 @@ class StructuredGenerator(Protocol):
 
 @runtime_checkable
 class ToolCaller(Protocol):
-    def generate_turn(self, prompt: Prompt, tools: Sequence[BaseTool]) -> AssistantTurn: ...
+    def generate_turn(
+        self, prompt: Prompt, tools: Sequence[BaseTool], on_text: OnText | None = None
+    ) -> AssistantTurn: ...
+
+
+@runtime_checkable
+class TextGenerator(Protocol):
+    def generate_text(self, prompt: Prompt, on_text: OnText | None = None) -> TextResult: ...
 
 
 EmbedTask = Literal["RETRIEVAL_DOCUMENT", "RETRIEVAL_QUERY"]
@@ -213,9 +233,12 @@ class StructuredRunnable(Protocol):
 
 
 class ToolRunnable(Protocol):
-    """What `chat.bind_tools(...)` returns; output validated as `AIMessage`."""
+    """What `chat.bind_tools(...)` returns; output validated as `AIMessage`
+    (or, streamed, as `AIMessageChunk`s)."""
 
     def invoke(self, input: list[BaseMessage], /) -> object: ...
+
+    def astream(self, input: list[BaseMessage], /) -> AsyncIterator[object]: ...
 
 
 class ChatModelLike(Protocol):
@@ -224,3 +247,5 @@ class ChatModelLike(Protocol):
     ) -> StructuredRunnable: ...
 
     def bind_tools(self, tools: Sequence[BaseTool]) -> ToolRunnable: ...
+
+    def astream(self, input: list[BaseMessage], /) -> AsyncIterator[object]: ...

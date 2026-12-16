@@ -6,6 +6,7 @@ and records every attempt (JSON log line + optional recorder).
 
 One instance per process: pacing state lives in the instance.
 """
+import asyncio
 import base64
 import math
 import random
@@ -14,18 +15,20 @@ import threading
 from concurrent.futures import ThreadPoolExecutor
 from concurrent.futures import TimeoutError as FutureTimeout
 import time
-from collections.abc import Callable, Sequence
+from collections.abc import AsyncIterator, Callable, Coroutine, Sequence
 from datetime import UTC, datetime, timedelta
 from typing import Literal
 from zoneinfo import ZoneInfo
 
 from langchain_core.messages import (
     AIMessage,
+    AIMessageChunk,
     BaseMessage,
     HumanMessage,
     SystemMessage,
     ToolMessage,
 )
+from langchain_core.messages.ai import add_ai_message_chunks
 from google import genai
 from google.genai import types as genai_types
 from langchain_core.tools import BaseTool
@@ -48,8 +51,10 @@ from src.llm.types import (
     EmbedResult,
     EmbedTask,
     ErrorKind,
+    OnText,
     Prompt,
     StructuredResult,
+    TextResult,
     TokenUsage,
     ToolCallRequest,
     render_turn,
@@ -76,6 +81,9 @@ BACKOFF_MAX_S = 120
 # is gone: fail now and let the job queue retry later instead of blocking.
 RATE_WAIT_MAX_S = 120
 DEFAULT_EMBED_MODEL = "gemini-embedding-2"
+# A streamed answer: once the first piece arrives, the whole answer may take
+# this long (the per-attempt cap only bounds the wait for that first piece).
+STREAM_TOTAL_S = 120
 ERROR_TEXT_MAX = 300
 
 
@@ -201,6 +209,40 @@ def _signatures(out: AIMessage) -> dict[str, str]:
         elif isinstance(sig, str):
             sigs[str(call_id)] = sig
     return sigs
+
+
+async def _drain(
+    stream: AsyncIterator[object], on_text: OnText | None, first_s: float | None, model: str
+) -> AIMessageChunk:
+    """Join a streamed answer, telling `on_text` the text so far at each piece.
+
+    `first_s` bounds the wait for the first piece (a stalled model is dropped
+    as fast as an unstreamed call would be); after it the answer has
+    STREAM_TOTAL_S to finish.
+    """
+    loop = asyncio.get_running_loop()
+    parts: list[AIMessageChunk] = []
+    text = ""
+    try:
+        async with asyncio.timeout(first_s) as cap:
+            async for chunk in stream:
+                if not isinstance(chunk, AIMessageChunk):
+                    raise _BadOutput(
+                        f"esperava AIMessageChunk, veio {type(chunk).__name__}", TokenUsage(), None
+                    )
+                if not parts:
+                    cap.reschedule(loop.time() + STREAM_TOTAL_S)
+                parts.append(chunk)
+                piece = chunk.text
+                if piece:
+                    text += piece
+                    if on_text is not None:
+                        on_text(text)
+    except TimeoutError:
+        raise TimeoutError(f"ReadTimeout: {model} parou de responder") from None
+    if not parts:
+        raise _BadOutput("resposta vazia", TokenUsage(), None)
+    return add_ai_message_chunks(parts[0], *parts[1:])
 
 
 def chat_client_factory(
@@ -333,8 +375,11 @@ class LLMGateway:
                     ok = ok[start:] + ok[:start]
             return ok
 
-    def _timed[R](self, call: Callable[[str], _Answer[R]], model: str) -> _Answer[R]:
-        if self._pool is None or self._call_timeout_s is None:
+    def _timed[R](
+        self, call: Callable[[str], _Answer[R]], model: str, streamed: bool = False
+    ) -> _Answer[R]:
+        """`streamed` calls bound themselves (first piece, then the whole answer)."""
+        if streamed or self._pool is None or self._call_timeout_s is None:
             return call(model)
         future = self._pool.submit(call, model)
         try:
@@ -365,6 +410,14 @@ class LLMGateway:
         with self._lock:
             self._exhausted[model] = until
         log(f"cota de {model} esgotada até {until.isoformat()}; seguindo sem ele")
+
+    def _run_async[R](self, coro: Coroutine[object, object, R]) -> R:
+        """Run a coroutine on this thread's own loop: the thread's LangChain
+        clients keep async connections bound to it, so it lives with them."""
+        loop: asyncio.AbstractEventLoop | None = getattr(self._local, "loop", None)
+        if loop is None or loop.is_closed():
+            loop = self._local.loop = asyncio.new_event_loop()
+        return loop.run_until_complete(coro)
 
     def _chat(self, model: str) -> ChatModelLike:
         chats: dict[str, ChatModelLike] | None = getattr(self._local, "chats", None)
@@ -445,6 +498,7 @@ class LLMGateway:
         prompt: Prompt,
         call: Callable[[str], _Answer[R]],
         models: Sequence[str] | None = None,
+        streamed: bool = False,
     ) -> tuple[R, str, TokenUsage]:
         """Pace, call, classify errors, back off and record every attempt.
 
@@ -472,7 +526,7 @@ class LLMGateway:
             self._pace(model)
             started = self._clock()
             try:
-                answer = self._timed(call, model)
+                answer = self._timed(call, model, streamed)
             except (Exception, ValidationError) as exc:  # noqa: BLE001 - classified below
                 self._mark_done(model)
                 ended = self._clock()
@@ -556,13 +610,25 @@ class LLMGateway:
         parsed, model, usage = self._attempts(prompt, call)
         return StructuredResult[T](parsed=parsed, model=model, usage=usage)
 
-    def generate_turn(self, prompt: Prompt, tools: Sequence[BaseTool]) -> AssistantTurn:
-        """One tool-calling turn. The caller executes the tools and loops."""
+    def generate_turn(
+        self, prompt: Prompt, tools: Sequence[BaseTool], on_text: OnText | None = None
+    ) -> AssistantTurn:
+        """One tool-calling turn. The caller executes the tools and loops.
+
+        With `on_text` the answer is streamed (`astream`) and `on_text` hears
+        the text written so far; without it, one `invoke`.
+        """
 
         def call(model: str) -> _Answer[AssistantTurn]:
             messages = [_to_langchain(m, model) for m in prompt.messages]
-            out = self._chat(model).bind_tools(tools).invoke(messages)
-            if not isinstance(out, AIMessage):
+            runnable = self._chat(model).bind_tools(tools)
+            if on_text is None:
+                out = runnable.invoke(messages)
+            else:
+                out = self._run_async(
+                    _drain(runnable.astream(messages), on_text, self._call_timeout_s, model)
+                )
+            if not isinstance(out, AIMessage | AIMessageChunk):
                 raise _BadOutput(
                     f"esperava AIMessage, veio {type(out).__name__}", TokenUsage(), None
                 )
@@ -583,8 +649,26 @@ class LLMGateway:
             )
             return _Answer(turn, usage, render_turn(out.text, calls))
 
-        turn, model, _ = self._attempts(prompt, call)
+        turn, model, _ = self._attempts(prompt, call, streamed=on_text is not None)
         return turn.model_copy(update={"model": model})
+
+    def generate_text(self, prompt: Prompt, on_text: OnText | None = None) -> TextResult:
+        """A plain-text answer, always streamed (`astream`); `on_text` hears
+        the text written so far."""
+
+        def call(model: str) -> _Answer[str]:
+            messages = [_to_langchain(m, model) for m in prompt.messages]
+            out = self._run_async(
+                _drain(self._chat(model).astream(messages), on_text, self._call_timeout_s, model)
+            )
+            usage = TokenUsage.from_langchain(out.usage_metadata)
+            text = out.text.strip()
+            if not text:
+                raise _BadOutput("resposta vazia", usage, out.text)
+            return _Answer(text, usage, text)
+
+        text, model, usage = self._attempts(prompt, call, streamed=True)
+        return TextResult(text=text, model=model, usage=usage)
 
     def embed(
         self,

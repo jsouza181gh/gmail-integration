@@ -3,7 +3,7 @@ import { afterEach, beforeEach, expect, test } from 'vitest'
 import { turn } from '../../test/chatFixtures'
 import { server } from '../../test/server'
 import type { Turn } from './schemas'
-import { streamTurn } from './stream'
+import { streamGreeting, streamTurn } from './stream'
 
 beforeEach(() => {
   document.cookie = 'csrf=sess; path=/'
@@ -61,4 +61,20 @@ test('refreshes_once_on_401_then_streams', async () => {
   const seen: Turn[] = []
   expect(await streamTurn(2, (t) => seen.push(t), new AbortController().signal)).toBe('done')
   expect(seen[0]?.assistant.status).toBe('failed')
+})
+
+test('greeting_streams_text_then_resolves_with_done', async () => {
+  const body =
+    'event: text\ndata: {"text":"Bom dia"}\n\n: ping\n\nevent: text\ndata: {"text":"Bom dia, João."}\n\n' +
+    'event: done\ndata: {"text":"Bom dia, João. Tudo em dia."}\n\n'
+  server.use(http.get('/api/home/greeting', () => sse([body.slice(0, 30), body.slice(30)])))
+  const seen: string[] = []
+  const out = await streamGreeting((t) => seen.push(t), new AbortController().signal)
+  expect(seen).toEqual(['Bom dia', 'Bom dia, João.', 'Bom dia, João. Tudo em dia.'])
+  expect(out).toBe('Bom dia, João. Tudo em dia.')
+})
+
+test('greeting_fails_on_an_error_status', async () => {
+  server.use(http.get('/api/home/greeting', () => new HttpResponse(null, { status: 500 })))
+  await expect(streamGreeting(() => {}, new AbortController().signal)).rejects.toThrow()
 })

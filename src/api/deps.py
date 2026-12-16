@@ -23,9 +23,11 @@ from src.gmail.clients import GmailClients
 from src.gmail.send import GmailSender
 from src.indexing.store import IndexStore
 from src.jobs.store import JobStore
-from src.llm.accounts import KeyResolver
+from src.api.greeting import Greeter
+from src.llm.accounts import AccountLLMs, KeyResolver
 from src.llm.config import env_account_keys
 from src.llm.keys import validate_key
+from src.llm.types import TextGenerator
 
 ACCESS_COOKIE = "access"
 REFRESH_COOKIE = "refresh"
@@ -50,7 +52,7 @@ def _nothing_to_start(account_id: int) -> None:
 class StreamTiming:
     """How the chat SSE stream polls the database (seconds)."""
 
-    def __init__(self, poll_s: float = 0.75, max_s: float = 180.0, ping_s: float = 15.0) -> None:
+    def __init__(self, poll_s: float = 0.25, max_s: float = 180.0, ping_s: float = 15.0) -> None:
         self.poll_s = poll_s
         self.max_s = max_s
         self.ping_s = ping_s
@@ -77,6 +79,7 @@ class ApiDeps:
         llm_keys: KeyResolver,
         key_validator: Callable[[str], str | None],
         clients: GmailClients | None = None,
+        greeter: Greeter,
     ) -> None:
         self.sf = sf
         self.settings = settings
@@ -95,6 +98,7 @@ class ApiDeps:
         self.llm_keys = llm_keys  # the account's Gemini keys (cached)
         self.key_validator = key_validator  # None = key works; text = what to tell the user
         self.clients = clients  # fase 2: one Gmail service per account
+        self.greeter = greeter  # the streamed greeting atop Relevantes
 
     @classmethod
     def build(
@@ -109,11 +113,18 @@ class ApiDeps:
         on_connected: Callable[[int], None] = _nothing_to_start,
         key_validator: Callable[[str], str | None] = validate_key,
         clients: GmailClients | None = None,
+        text_llm: TextGenerator | None = None,
     ) -> "ApiDeps":
+        """`text_llm` None = the account's own app key (as the worker uses it)."""
         log = SecurityLog(sf, alerts, clock)
         jobs = JobStore(sf)
         approvals = ApprovalService(sf, jobs, clock)
         chat = ChatStore(sf, clock)
+        if text_llm is None:
+            llms = AccountLLMs(sf, env_keys=env_account_keys)
+            resolver, text_llm = llms.resolver, llms.app
+        else:
+            resolver = KeyResolver(sf, env_keys=env_account_keys)
         cards = CardService(
             store=chat,
             rules=RuleAdmin(sf, clock),
@@ -140,9 +151,10 @@ class ApiDeps:
             cards=cards,
             stream=stream or StreamTiming(),
             on_connected=on_connected,
-            llm_keys=KeyResolver(sf, env_keys=env_account_keys),
+            llm_keys=resolver,
             key_validator=key_validator,
             clients=clients,
+            greeter=Greeter(text_llm),
         )
 
 
