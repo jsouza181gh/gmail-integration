@@ -72,6 +72,12 @@ class SpyStore(ChatStore):
     def __init__(self, sf: sessionmaker[Session]) -> None:
         super().__init__(sf)
         self.labels: list[str] = []
+        self.drafts: list[tuple[str, str, str | None]] = []  # (text, status, progress) saved
+
+    def draft(self, assistant_id: int, text: str) -> None:
+        super().draft(assistant_id, text)
+        m = self.turn(assistant_id).assistant
+        self.drafts.append((m.text, m.status, m.progress))
 
     def progress(self, assistant_id: int, label: str) -> None:
         self.labels.append(label)
@@ -331,3 +337,69 @@ def test_history_drops_card_notes_the_model_wrote(session_factory: sessionmaker[
     w.handle(second.assistant.id)
     past = w.caller.prompts[-1].messages[2].content
     assert past == "Aqui estão os documentos:"
+
+
+def test_answer_streams_into_the_running_message(session_factory: sessionmaker[Session]) -> None:
+    answer = "Achei 2 boletos da TIM e 1 da Enel."
+    w = World(session_factory, [turn("", _call("search_emails", "c1", query="boleto")),
+                                turn(answer)])
+    t = w.store.start_turn(w.conv, text="quais boletos tenho?")
+    w.handle(t.assistant.id)
+    # the first piece is saved at once, while the turn still runs; the rest
+    # within the throttle window waits for the final write
+    assert w.store.drafts[0] == (answer[: len(answer) // 2], "running", "escrevendo…")
+    assert w.caller.streamed[-1] == answer
+    assert w.store.turn(t.assistant.id).assistant.text == answer
+
+
+def test_tool_progress_drops_text_written_before_the_tools(
+    session_factory: sessionmaker[Session],
+) -> None:
+    w = World(session_factory, [turn("Vou procurar.", _call("search_emails", "c1", query="x")),
+                                turn("Nada encontrado.")])
+    t = w.store.start_turn(w.conv, text="procure x")
+    w.store.begin(t.assistant.id)
+    w.store.draft(t.assistant.id, "Vou procurar.")
+    w.store.progress(t.assistant.id, "buscando e-mails…")
+    m = w.store.turn(t.assistant.id).assistant
+    assert (m.text, m.progress) == ("", "buscando e-mails…")
+
+
+def test_streamed_card_notes_never_show(session_factory: sessionmaker[Session]) -> None:
+    w = World(session_factory, [turn("Pronto [cartão #3 regra]")])
+    t = w.store.start_turn(w.conv, text="crie a regra")
+    w.handle(t.assistant.id)
+    assert all("[cart" not in text for text, _, _ in w.store.drafts)
+
+
+def test_visible_draft_hides_card_notes_and_their_start() -> None:
+    from src.chat.store import visible_draft
+
+    assert visible_draft("Feito [cartão #2 regra] ok") == "Feito  ok"
+    assert visible_draft("Feito [cart") == "Feito "
+    assert visible_draft("Feito [cartão #12 re") == "Feito "
+    assert visible_draft("veja [o link") == "veja [o link"
+
+
+def test_draft_is_ignored_once_the_turn_ended(session_factory: sessionmaker[Session]) -> None:
+    w = World(session_factory, [turn("Oi.")])
+    t = w.store.start_turn(w.conv, text="oi")
+    w.handle(t.assistant.id)
+    w.store.draft(t.assistant.id, "atrasado")
+    assert w.store.turn(t.assistant.id).assistant.text == "Oi."
+
+
+def test_drafts_are_throttled_but_a_restart_shows_at_once() -> None:
+    from src.agent.flows.chat_turn import _Drafts
+
+    now = [0.0]
+    saved: list[str] = []
+    drafts = _Drafts(saved.append, clock=lambda: now[0])
+    drafts("Oi")
+    now[0] = 0.1
+    drafts("Oi, tudo")  # inside the window: waits
+    now[0] = 0.3
+    drafts("Oi, tudo bem")
+    now[0] = 0.35
+    drafts("Outra tentativa")  # a new attempt: not a continuation
+    assert saved == ["Oi", "Oi, tudo bem", "Outra tentativa"]

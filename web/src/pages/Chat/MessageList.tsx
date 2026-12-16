@@ -1,7 +1,8 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { messageAudioUrl } from '../../api/endpoints'
 import type { ChatMessage } from '../../api/schemas'
 import { renderMarkdown } from '../../lib/markdown'
+import { useLatch, useTypewriter } from '../../lib/typewriter'
 import { CrivoMark } from '../../ui/Brand'
 import { Icon } from '../../ui/Icon'
 import { CardView, type CardHandlers } from './cards'
@@ -41,8 +42,24 @@ function EventNote({ m }: { m: ChatMessage }) {
   )
 }
 
-function AssistantMessage({ m, h, onRetry }: { m: ChatMessage; h: CardHandlers; onRetry: (id: number) => void }) {
+function AssistantMessage({
+  m,
+  h,
+  onRetry,
+  onGrow,
+}: {
+  m: ChatMessage
+  h: CardHandlers
+  onRetry: (id: number) => void
+  onGrow: () => void
+}) {
   const live = m.status === 'queued' || m.status === 'running'
+  // seen live: the answer is typed out as it streams in (history shows whole)
+  const typed = useTypewriter(m.text, useLatch(live))
+  const writing = typed.length < m.text.length || (live && m.text !== '')
+  useEffect(() => {
+    if (writing) onGrow()
+  }, [typed, writing, onGrow])
   return (
     <div className="chat-bot">
       <span className="chat-bot__who" aria-hidden="true">
@@ -52,8 +69,10 @@ function AssistantMessage({ m, h, onRetry }: { m: ChatMessage; h: CardHandlers; 
         <span className="chat-bot__name">Crivo</span>
       </span>
       <div className="chat-bot__body">
-        {m.text ? <div className="t-body chat-md">{renderMarkdown(m.text)}</div> : null}
-        {live ? (
+        {typed ? (
+          <div className={writing ? 't-body chat-md chat-md--writing' : 't-body chat-md'}>{renderMarkdown(typed)}</div>
+        ) : null}
+        {live && !m.text ? (
           <p className="t-small ia-muted chat-progress" role="status">
             <span className="chat-spinner" aria-hidden="true" />
             {m.progress ?? 'na fila…'}
@@ -91,6 +110,7 @@ export function MessageList({
   onRetry: (id: number) => void
 }) {
   const end = useRef<HTMLDivElement>(null)
+  const follow = useCallback(() => end.current?.scrollIntoView?.({ block: 'end' }), [])
   const last = messages.at(-1)
   const signature = `${messages.length}:${last?.status}:${last?.text.length}:${last?.cards.length}`
   useEffect(() => {
@@ -106,7 +126,7 @@ export function MessageList({
             <UserBubble key={m.id} m={m} />
           )
         ) : (
-          <AssistantMessage key={m.id} m={m} h={h} onRetry={onRetry} />
+          <AssistantMessage key={m.id} m={m} h={h} onRetry={onRetry} onGrow={follow} />
         ),
       )}
       <div ref={end} />

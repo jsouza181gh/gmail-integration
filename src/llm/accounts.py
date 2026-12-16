@@ -33,8 +33,10 @@ from src.llm.types import (
     EmbedInput,
     EmbedResult,
     EmbedTask,
+    OnText,
     Prompt,
     StructuredResult,
+    TextResult,
 )
 from src.utils.console import log
 
@@ -64,7 +66,11 @@ class ProviderGateway(Protocol):
         self, prompt: Prompt, schema: type[T], check: Check[T] | None = None
     ) -> StructuredResult[T]: ...
 
-    def generate_turn(self, prompt: Prompt, tools: Sequence[BaseTool]) -> AssistantTurn: ...
+    def generate_turn(
+        self, prompt: Prompt, tools: Sequence[BaseTool], on_text: OnText | None = None
+    ) -> AssistantTurn: ...
+
+    def generate_text(self, prompt: Prompt, on_text: OnText | None = None) -> TextResult: ...
 
     def embed(
         self,
@@ -198,8 +204,13 @@ class AccountLLM:
     ) -> StructuredResult[T]:
         return self._run(lambda gw: gw.generate_structured(prompt, schema, check))
 
-    def generate_turn(self, prompt: Prompt, tools: Sequence[BaseTool]) -> AssistantTurn:
-        return self._run(lambda gw: gw.generate_turn(prompt, tools))
+    def generate_turn(
+        self, prompt: Prompt, tools: Sequence[BaseTool], on_text: OnText | None = None
+    ) -> AssistantTurn:
+        return self._run(lambda gw: gw.generate_turn(prompt, tools, on_text))
+
+    def generate_text(self, prompt: Prompt, on_text: OnText | None = None) -> TextResult:
+        return self._run(lambda gw: gw.generate_text(prompt, on_text))
 
     def embed(
         self,

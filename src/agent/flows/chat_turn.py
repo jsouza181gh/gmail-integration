@@ -5,6 +5,7 @@ the chat tools over the conversation's recent history. Chat fails fast: any
 error ends the turn `failed` with a pt-BR reason and the job completes (the
 user retries from the panel); nothing is raised to the queue.
 """
+import time
 from collections.abc import Callable
 from datetime import UTC, datetime
 
@@ -50,6 +51,32 @@ FAKE_CARD_RETRY = (
     " mostrar um cartão, chame a tool: share_documents, show_emails ou a de proposta.)"
 )
 NO_CARD = "Não consegui montar o cartão desta vez. Pode pedir de novo?"
+# The answer streams into the message row: at most one write per this many
+# seconds (the panel's SSE polls the row; the final text is always written).
+DRAFT_EVERY_S = 0.2
+
+
+class _Drafts:
+    """Throttled writes of the answer written so far."""
+
+    def __init__(
+        self, write: Callable[[str], None], clock: Callable[[], float] = time.monotonic
+    ) -> None:
+        self._write = write
+        self._clock = clock
+        self._last: float | None = None
+        self._shown = ""
+
+    def __call__(self, text: str) -> None:
+        now = self._clock()
+        restarted = not text.startswith(self._shown)  # a new attempt / model turn
+        if not restarted and self._last is not None and now - self._last < DRAFT_EVERY_S:
+            return
+        self._last, self._shown = now, text
+        self._write(text)
+
+    def reset(self) -> None:
+        self._shown = ""
 
 
 class _TurnFailed(Exception):
@@ -154,11 +181,15 @@ class ChatTurnFlow:
             prompt = build_chat_prompt(
                 config, history, entries, question, self._now().date(), pending, user.model,
             )
+            drafts = _Drafts(lambda so_far: self.store.draft(message_id, so_far))
+
+            def on_tool(name: str) -> None:
+                drafts.reset()  # progress() drops the text shown so far
+                self.store.progress(message_id, TOOL_LABELS.get(name, DEFAULT_TOOL_LABEL))
+
             result = self.loop.run(
                 ctx, AgentState(emails={}), prompt, max_turns=CHAT_MAX_TURNS,
-                on_tool=lambda name: self.store.progress(
-                    message_id, TOOL_LABELS.get(name, DEFAULT_TOOL_LABEL)
-                ),
+                on_tool=on_tool, on_text=drafts,
             )
             if result.status == "truncated":
                 return "truncated", TRUNCATED

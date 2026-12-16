@@ -12,7 +12,15 @@ from src.agent.context import AgentContext
 from src.agent.executor import ToolExecutor
 from src.agent.state import AgentState, reduce
 from src.agent.trail import Trail
-from src.llm.types import ChatMessage, Prompt, Schema, ToolCaller, ToolCallRequest, render_turn
+from src.llm.types import (
+    ChatMessage,
+    OnText,
+    Prompt,
+    Schema,
+    ToolCaller,
+    ToolCallRequest,
+    render_turn,
+)
 
 
 class LoopResult(Schema):
@@ -39,8 +47,11 @@ class AgentLoop:
         *,
         max_turns: int,
         on_tool: Callable[[str], None] | None = None,
+        on_text: OnText | None = None,
     ) -> LoopResult:
-        """`on_tool` hears each tool name before it runs (chat progress)."""
+        """`on_tool` hears each tool name before it runs (chat progress);
+        `on_text`, when given, streams every model turn: it hears the text of
+        the turn being written so far."""
         messages = list(prompt.messages)
         tools = self.executor.registry.for_model(ctx.run.trigger)
         seen: set[str] = set()
@@ -51,7 +62,11 @@ class AgentLoop:
                 update={"messages": tuple(messages), "context": ctx.for_step(step_id).call()}
             )
             try:
-                turn = self.caller.generate_turn(request, tools)
+                turn = (
+                    self.caller.generate_turn(request, tools)
+                    if on_text is None
+                    else self.caller.generate_turn(request, tools, on_text)
+                )
             except Exception as exc:
                 self.trail.close_step(step_id, "error", f"{type(exc).__name__}: {exc}")
                 raise

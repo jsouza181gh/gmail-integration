@@ -149,6 +149,12 @@ button.ia-bottomnav__item { border: 0; background: none; cursor: pointer; }
 .chat-progress { display: flex; align-items: center; gap: 8px; margin: 0; }
 .chat-spinner { flex: none; width: 12px; height: 12px; border-radius: 9999px; border: 2px solid var(--raised-2); border-top-color: var(--accent); animation: chat-spin .8s linear infinite; }
 @keyframes chat-spin { to { transform: rotate(360deg); } }
+/* Text still being written (streamed): a caret after its last words. */
+.chat-md--writing > p:last-child::after,
+.chat-md--writing > :is(ul, ol):last-child > li:last-child::after,
+.typing::after { content: ''; display: inline-block; width: 2px; height: 1em; margin-left: 2px; vertical-align: -0.15em; background: var(--accent); border-radius: 1px; animation: caret-blink 1s steps(1) infinite; }
+@keyframes caret-blink { 50% { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .chat-md--writing > p:last-child::after, .chat-md--writing > :is(ul, ol):last-child > li:last-child::after, .typing::after { animation: none; } }
 /* Spins even with "reduce motion" on: a frozen ring reads as a hang, and the motion is tiny. */
 .chat-card { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; background: var(--card); }
 /* Grid items stretch by default: keep the outcome badge pill-sized. */

@@ -30,7 +30,7 @@ from src.classification.classifier import BatchResult, Item
 from src.classification.seed import V1
 from src.classification.taxonomy import Taxonomy
 from src.db.rows import EmailRow, PendingActionRow, RuleRow
-from src.llm.types import CallContext, Check, AssistantTurn, Prompt, StructuredResult, TokenUsage, ToolCallRequest
+from src.llm.types import CallContext, Check, AssistantTurn, OnText, Prompt, StructuredResult, TokenUsage, ToolCallRequest
 
 
 def make_email(email_id: str = "a", **over: object) -> EmailRow:
@@ -67,13 +67,22 @@ class FakeToolCaller:
         self.turns = list(turns)
         self.prompts: list[Prompt] = []
         self.offered: list[list[str]] = []
+        self.streamed: list[str] = []  # every text `on_text` heard, in order
 
-    def generate_turn(self, prompt: Prompt, tools: Sequence[BaseTool]) -> AssistantTurn:
+    def generate_turn(
+        self, prompt: Prompt, tools: Sequence[BaseTool], on_text: OnText | None = None
+    ) -> AssistantTurn:
         self.prompts.append(prompt)
         self.offered.append([t.name for t in tools])
         turn = self.turns.pop(0)
         if isinstance(turn, Exception):
             raise turn
+        if on_text is not None and turn.content:  # streamed in two pieces
+            half = len(turn.content) // 2
+            for so_far in (turn.content[:half], turn.content):
+                if so_far:
+                    self.streamed.append(so_far)
+                    on_text(so_far)
         return turn
 
 

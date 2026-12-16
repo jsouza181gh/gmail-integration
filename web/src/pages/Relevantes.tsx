@@ -1,16 +1,19 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
 import { relevantEmails, type RelevantFilter } from '../api/endpoints'
+import { streamGreeting } from '../api/stream'
 import { useBackfill, usePendingCount } from '../api/hooks'
 import { dueLabel, formatPercent, formatWhen, longDate, senderName, subjectOf } from '../lib/format'
 import { PAGE_SIZE, usePage } from '../lib/paging'
+import { useTypewriter } from '../lib/typewriter'
+import { CrivoMark, CrivoWordmark } from '../ui/Brand'
 import { Badge } from '../ui/Badge'
 import { Chip } from '../ui/Chip'
 import { Empty } from '../ui/Empty'
 import { EmailRow } from '../ui/Row'
 import { Icon } from '../ui/Icon'
-import { Page, PageHead } from '../ui/Page'
+import { Page } from '../ui/Page'
 import { Pagination } from '../ui/Pagination'
 import { Progress } from '../ui/Progress'
 
@@ -25,6 +28,57 @@ function subtitle(due: number, pending: number): string | undefined {
   if (due > 0) parts.push(`${due} com prazo próximo`)
   if (pending > 0) parts.push(`${pending} ${pending === 1 ? 'sugestão' : 'sugestões'} do agente esperando você`)
   return parts.length ? `${parts.join(' e ')}.` : undefined
+}
+
+/** The same facts without the model: the header when the greeting can't load. */
+function plainHead(n: number, loading: boolean, due: number, pending: number): string {
+  const sub = subtitle(due, pending)
+  return sub ? `${title(n, loading)}. ${sub}` : title(n, loading)
+}
+
+type GreetingState = 'loading' | 'writing' | 'done' | 'error'
+
+/** The greeting the server streams (written by the model, from the same counts). */
+function useGreeting(): { text: string; state: GreetingState } {
+  const [text, setText] = useState('')
+  const [state, setState] = useState<GreetingState>('loading')
+  useEffect(() => {
+    const ctl = new AbortController()
+    streamGreeting((t) => {
+      setText(t)
+      setState('writing')
+    }, ctl.signal)
+      .then((final) => {
+        setText(final)
+        setState('done')
+      })
+      .catch(() => {
+        if (!ctl.signal.aborted) setState('error')
+      })
+    return () => ctl.abort()
+  }, [])
+  return { text, state }
+}
+
+function Greeting({ kicker, fallback }: { kicker: string; fallback: string }) {
+  const g = useGreeting()
+  const text = g.state === 'error' ? fallback : g.text
+  const typed = useTypewriter(text, true)
+  const writing = g.state === 'loading' || g.state === 'writing' || typed.length < text.length
+  return (
+    <header className="greet">
+      <span className="greet__brand">
+        <CrivoMark size={30} />
+        <CrivoWordmark height={22} />
+      </span>
+      <div className="greet__text">
+        <span className="t-small ia-subtle">{kicker}</span>
+        <h1 className={writing ? 'greet__line typing' : 'greet__line'} aria-busy={writing}>
+          {typed || <span className="sr-only">Relevantes</span>}
+        </h1>
+      </div>
+    </header>
+  )
 }
 
 export default function Relevantes() {
@@ -46,7 +100,7 @@ export default function Relevantes() {
 
   return (
     <Page>
-      <PageHead title={title(all, emails.isPending)} kicker={longDate(now)} subtitle={subtitle(due, pending)} />
+      <Greeting kicker={longDate(now)} fallback={plainHead(all, emails.isPending, due, pending)} />
 
       <nav className="summary" aria-label="Resumo">
         <Link className="summary__item" to="/aprovacoes">

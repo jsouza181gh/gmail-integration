@@ -1,8 +1,11 @@
-from collections.abc import Sequence
+import asyncio
+import json
+from collections.abc import AsyncIterator, Sequence
 from datetime import UTC, datetime, timedelta
 
 import pytest
-from langchain_core.messages import AIMessage, BaseMessage, ToolMessage
+from langchain_core.messages import AIMessage, AIMessageChunk, BaseMessage, ToolMessage
+from langchain_core.messages.tool import tool_call_chunk
 from langchain_core.tools import BaseTool, tool
 from pydantic import BaseModel, ValidationError
 
@@ -46,10 +49,49 @@ class FakeRunnable:
 Turn = AIMessage | Exception | str  # str: not an AIMessage (bad output)
 
 
+STALL = "stall"  # a streamed step that never sends its first piece
+
+
+def _pieces(msg: AIMessage) -> list[AIMessageChunk]:
+    """An answer as a model streams it: the text in two pieces, then the tool
+    calls and the usage."""
+    half = len(msg.text) // 2
+    return [
+        AIMessageChunk(content=msg.text[:half]),
+        AIMessageChunk(content=msg.text[half:]),
+        AIMessageChunk(
+            content="",
+            tool_call_chunks=[
+                tool_call_chunk(name=c["name"], args=json.dumps(c["args"]), id=c["id"], index=i)
+                for i, c in enumerate(msg.tool_calls)
+            ],
+            usage_metadata=msg.usage_metadata,
+        ),
+    ]
+
+
+async def _stream(step: "Turn") -> AsyncIterator[object]:
+    if isinstance(step, Exception):
+        raise step
+    if step == STALL:
+        await asyncio.sleep(5)
+    if isinstance(step, str):
+        yield step
+        return
+    for piece in _pieces(step):
+        yield piece
+
+
 class FakeToolRunnable:
     def __init__(self, script: list[Turn]):
         self.script = script
         self.seen: list[list[BaseMessage]] = []
+        self.streamed = 0
+
+    def astream(self, messages: list[BaseMessage], /) -> AsyncIterator[object]:
+        self.seen.append(messages)
+        self.streamed += 1
+        return _stream(self.script.pop(0))
 
     def invoke(self, messages: list[BaseMessage], /) -> object:
         self.seen.append(messages)
@@ -60,10 +102,16 @@ class FakeToolRunnable:
 
 
 class FakeChat:
-    def __init__(self, script: list[Step], turns: list[Turn] | None = None):
+    def __init__(
+        self, script: list[Step], turns: list[Turn] | None = None, texts: list[Turn] | None = None
+    ):
         self.runnable = FakeRunnable(script)
         self.tool_runnable = FakeToolRunnable(turns or [])
+        self.text_runnable = FakeToolRunnable(texts or [])
         self.bound: list[str] = []
+
+    def astream(self, messages: list[BaseMessage], /) -> AsyncIterator[object]:
+        return self.text_runnable.astream(messages)
 
     def bind_tools(self, tools: Sequence[BaseTool]) -> FakeToolRunnable:
         self.bound = [t.name for t in tools]
@@ -770,3 +818,48 @@ def test_attempt_wall_clock_timeout_moves_on() -> None:
     started = _t.monotonic()
     assert g.generate_structured(P, Out).model == "B"
     assert _t.monotonic() - started < 2.0
+
+
+def test_generate_turn_streams_with_astream_when_asked() -> None:
+    chat = FakeChat([], [ai_turn("Achei dois boletos.", calls=1)])
+    heard: list[str] = []
+    turn = gw(chats={"m1": chat}).generate_turn(P, [get_email_body], heard.append)
+    assert chat.tool_runnable.streamed == 1
+    assert heard == ["Achei doi", "Achei dois boletos."]
+    assert turn.content == "Achei dois boletos." and turn.model == "m1"
+    assert turn.tool_calls == (
+        ToolCallRequest(id="c1", name="get_email_body", args={"email_id": "a"}),
+    )
+    assert turn.usage.total_tokens == 15
+
+
+def test_streamed_retry_starts_the_text_over() -> None:
+    rec = ListRecorder()
+    chat = FakeChat([], [RuntimeError("503 UNAVAILABLE"), ai_turn("pronto")])
+    heard: list[str] = []
+    turn = gw(chats={"m1": chat}, recorder=rec).generate_turn(P, [get_email_body], heard.append)
+    assert turn.content == "pronto" and heard == ["pro", "pronto"]
+    assert [r.status for r in rec.items] == ["error", "ok"]
+
+
+def test_a_stream_without_its_first_piece_in_time_is_a_timeout() -> None:
+    rec = ListRecorder()
+    chat = FakeChat([], [STALL, ai_turn("ok")])
+    g = LLMGateway(["m1"], mode="fast", recorder=rec, chat_factory=lambda m: chat,
+                   call_timeout_s=0.05, sleep=lambda s: None)
+    turn = g.generate_turn(P, [get_email_body], lambda t: None)
+    assert turn.content == "ok"
+    assert rec.items[0].error_kind == "transient" and "ReadTimeout" in (rec.items[0].error or "")
+
+
+def test_generate_text_streams_and_strips() -> None:
+    chat = FakeChat([], texts=[ai_turn("  Bom dia, João.  ")])
+    heard: list[str] = []
+    res = gw(chats={"m1": chat}).generate_text(P, heard.append)
+    assert res.text == "Bom dia, João." and res.model == "m1"
+    assert heard[-1] == "  Bom dia, João.  "
+
+
+def test_generate_text_retries_an_empty_answer() -> None:
+    chat = FakeChat([], texts=[ai_turn(""), ai_turn("Oi.")])
+    assert gw(chats={"m1": chat}).generate_text(P).text == "Oi."

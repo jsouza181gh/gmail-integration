@@ -53,6 +53,20 @@ HISTORY_LIMIT = 20
 REFS_MAX = 20  # stored per answer
 REFS_SHOWN = 10  # rendered in the history
 LIVE = ("queued", "running")
+WRITING = "escrevendo…"
+CARD_NOTE = "[cartão #"
+
+
+def visible_draft(text: str) -> str:
+    """What the user may see of an answer still being written: no card notes
+    (FAKE_CARD), not even the start of one at the end of the text so far."""
+    text = FAKE_CARD.sub("", text)
+    cut = text.rfind("[")
+    if cut >= 0 and "]" not in text[cut:]:
+        tail = text[cut:]
+        if CARD_NOTE.startswith(tail) or tail.startswith(CARD_NOTE):
+            text = text[:cut]
+    return text
 INFO_KINDS = frozenset({"emails", "documents"})
 STATUS_PT = {
     "proposed": "aguardando confirmação",
@@ -442,9 +456,20 @@ class ChatStore:
             return True
 
     def progress(self, assistant_id: int, label: str) -> None:
+        """A step of a running answer; text written before it (a model turn that
+        went on to call tools) is dropped: the next model turn writes anew."""
         with self.sf.begin() as s:
             m = s.get_one(ChatMessage, assistant_id)
-            m.progress, m.updated_at = label[:120], self._now()
+            m.progress, m.text, m.updated_at = label[:120], "", self._now()
+
+    def draft(self, assistant_id: int, text: str) -> None:
+        """The answer written so far (streamed), while the turn runs."""
+        shown = visible_draft(text)[:TEXT_MAX]
+        with self.sf.begin() as s:
+            m = s.get_one(ChatMessage, assistant_id)
+            if m.status != "running":
+                return
+            m.text, m.progress, m.updated_at = shown, WRITING if shown else m.progress, self._now()
 
     def set_transcript(self, user_id: int, text: str) -> None:
         now = self._now()
