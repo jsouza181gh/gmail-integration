@@ -183,8 +183,17 @@ class DocumentsDraft(Schema):
     attachment_ids: tuple[int, ...]
 
 
+class SendDraft(Schema):
+    """A new e-mail the user approves before it goes out."""
+
+    kind: Literal["send"] = "send"
+    to: str
+    subject: str
+    body: str
+
+
 CardDraft = Annotated[
     RuleDraft | PreferenceDraft | PromoteDraft | PolicyDraft | ActionsDraft | EmailsDraft
-    | DocumentsDraft,
+    | DocumentsDraft | SendDraft,
     Field(discriminator="kind"),
 ]

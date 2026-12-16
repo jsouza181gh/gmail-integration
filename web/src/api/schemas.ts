@@ -369,7 +369,7 @@ export type CardItem = z.infer<typeof CardItem>
 
 export const ChatCard = z.object({
   id: int,
-  kind: z.enum(['rule', 'preference', 'promote', 'policy', 'actions', 'emails', 'documents']),
+  kind: z.enum(['rule', 'preference', 'promote', 'policy', 'actions', 'emails', 'documents', 'send']),
   status: z.enum(['proposed', 'confirmed', 'cancelled', 'failed', 'info']),
   channel: str,
   error: strN,
@@ -399,6 +399,7 @@ export const ChatCard = z.object({
   created_rule_id: int.nullable(),
   kb_entry_id: int.nullable(),
   items: z.array(CardItem),
+  mail: z.object({ to: str, subject: str, body: str, sent_id: strN }).nullable().default(null),
 })
 export type ChatCard = z.infer<typeof ChatCard>
 

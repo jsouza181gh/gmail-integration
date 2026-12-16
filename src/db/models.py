@@ -790,6 +790,11 @@ class ChatCard(AccountOwned, Base):
             " AND policy_value IS NOT NULL)",
             name="ck_chat_cards_policy",
         ),
+        CheckConstraint(
+            "kind <> 'send' OR (mail_to IS NOT NULL AND mail_subject IS NOT NULL"
+            " AND mail_body IS NOT NULL)",
+            name="ck_chat_cards_send",
+        ),
     )
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
@@ -824,6 +829,11 @@ class ChatCard(AccountOwned, Base):
     batch_query: Mapped[str | None] = mapped_column(Text)
     batch_total: Mapped[int | None] = mapped_column(Integer)
     batch_no: Mapped[int | None] = mapped_column(Integer)
+    # send cards: the new e-mail, and its Gmail id once sent
+    mail_to: Mapped[str | None] = mapped_column(String(320))
+    mail_subject: Mapped[str | None] = mapped_column(String(255))
+    mail_body: Mapped[str | None] = mapped_column(Text)
+    sent_id: Mapped[str | None] = mapped_column(String(64))
     error: Mapped[str | None] = mapped_column(Text)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     decided_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

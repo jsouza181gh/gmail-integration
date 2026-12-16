@@ -4,7 +4,7 @@ import { http, HttpResponse } from 'msw'
 import { afterEach, beforeEach, expect, test } from 'vitest'
 import type { ChatMessage, Turn } from '../src/api/schemas'
 import { modelFull, modelShort } from '../src/pages/Chat/ModelPicker'
-import { actionsCard, card, conversation, message, ruleCard, turn } from './chatFixtures'
+import { actionsCard, card, conversation, message, ruleCard, sendCard, turn } from './chatFixtures'
 import { rule } from './fixtures'
 import { json, renderApp, signedIn } from './render'
 import { server } from './server'
@@ -318,4 +318,29 @@ test('actions_card_shows_its_batch', async () => {
   expect(screen.getAllByText('Lixeira').length).toBeGreaterThan(0)  // action named in Portuguese
   expect(screen.getByText('Feita')).toBeInTheDocument()
   expect(screen.queryByText(/executed|trash/)).toBeNull()
+})
+
+test('send_card_shows_the_email_and_sends_on_click', async () => {
+  let posted = false
+  const sent = { ...sendCard, status: 'confirmed' as const, mail: { to: 'maria@exemplo.com', subject: 'Oi', body: 'oi!', sent_id: 'gm1' } }
+  chatWith([])
+  server.use(
+    http.get('/api/chat/conversations/1/messages', () =>
+      json([message({}), message({ id: 2, role: 'assistant', text: 'Preparei o e-mail.', cards: [posted ? sent : sendCard] })]),
+    ),
+    http.post('/api/chat/cards/16/confirm', () => {
+      posted = true
+      return json(sent)
+    }),
+  )
+  const user = userEvent.setup()
+  renderApp('/chat')
+  const box = await screen.findByRole('region', { name: 'Enviar e-mail' })
+  expect(within(box).getByText('maria@exemplo.com')).toBeInTheDocument()
+  expect(within(box).getByText('oi!')).toBeInTheDocument()
+  expect(posted).toBe(false)
+  await user.click(within(box).getByRole('button', { name: 'Enviar' }))
+  await waitFor(() => expect(posted).toBe(true))
+  expect(await within(box).findByText('Enviado')).toBeInTheDocument()
+  expect(within(box).queryByRole('button', { name: 'Enviar' })).toBeNull()
 })

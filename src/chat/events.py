@@ -28,6 +28,9 @@ def card_event(view: CardView, action_kinds: Sequence[str] = ()) -> str:
                 return f"[evento] O usuário recusou {n} sugestão(ões) do cartão #{view.id}{kinds}."
             return (f"[evento] O usuário aprovou {n} sugestão(ões) do cartão #{view.id}{kinds};"
                     " a execução foi enfileirada.")
+        case "send":
+            to = view.mail.to if view.mail else "?"
+            return f"{head} e-mail para {to} enviado."
         case _:
             return f"{head} {view.kind}."
 

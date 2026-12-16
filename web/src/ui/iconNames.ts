@@ -38,6 +38,7 @@ export type IconName =
   | 'mailopen'
   | 'mic'
   | 'arrowup'
+  | 'send'
   | 'square'
   | 'play'
   | 'settings'

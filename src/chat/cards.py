@@ -7,6 +7,7 @@ card `failed` with the reason shown to the user.
 """
 from collections.abc import Callable
 from datetime import UTC, datetime
+from typing import Protocol
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session, sessionmaker
@@ -49,6 +50,15 @@ class _Applied(Exception):
     """Carries the reason a confirmed card could not be applied."""
 
 
+class MailSender(Protocol):
+    def send(self, to: str, subject: str, body: str) -> str: ...
+
+
+class _NoSender:
+    def send(self, to: str, subject: str, body: str) -> str:
+        raise _Applied("envio de e-mail indisponível nesta instância")
+
+
 class CardService:
     def __init__(
         self,
@@ -60,6 +70,7 @@ class CardService:
         policies: PolicyAdmin,
         approvals: ApprovalService,
         actions: ActionService,
+        sender: MailSender | None = None,
         clock: Callable[[], datetime] = _utcnow,
     ) -> None:
         self.store = store
@@ -70,6 +81,7 @@ class CardService:
         self.policies = policies
         self.approvals = approvals
         self.actions = actions
+        self.sender: MailSender = sender or _NoSender()
         self._now = clock
 
     def _take(self, card_id: int, status: str, apply_existing: bool = False) -> ChatCard:
@@ -145,6 +157,8 @@ class CardService:
                 self.policies.set(target, trigger, decision, channel="chat")
             case "actions":
                 self._apply_actions(card, verdict)
+            case "send":
+                self._apply_send(card)
             case _:
                 raise CardConflict("este cartão só mostra informação")
 
@@ -183,6 +197,18 @@ class CardService:
             )
             if got.outcome in ("suggested", "auto"):
                 self.matcher.record_fired(rule_id)
+
+    def _apply_send(self, card: ChatCard) -> None:
+        if not card.mail_to or card.mail_body is None:
+            raise _Applied("cartão sem destinatário ou texto")
+        try:
+            sent_id = self.sender.send(card.mail_to, card.mail_subject or "", card.mail_body)
+        except (_Applied, ValueError):
+            raise
+        except Exception as exc:  # Gmail/network: the card shows why it did not go out
+            raise _Applied(f"o Gmail não enviou: {exc}") from exc
+        with self.sf.begin() as s:
+            s.get_one(ChatCard, card.id).sent_id = sent_id
 
     def _apply_actions(self, card: ChatCard, verdict: Verdict | None) -> None:
         chosen = verdict or _VERDICTS.get(card.verdict or "")

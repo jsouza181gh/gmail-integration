@@ -98,7 +98,8 @@ def test_upgrade_keeps_counts(pg: tuple[Config, Engine]) -> None:
     before = _counts(engine, MOVED)
     command.upgrade(cfg, "head")
     after = _counts(engine, MOVED)
-    assert {t: after[t] for t in before} == before
+    # 0027 activates chat prompt v4: one new agent config version for the one account
+    assert {t: after[t] for t in before} == {**before, "agent_configs": before["agent_configs"] + 1}
     # tables born after 0021 (invites, oauth clients, Gemini keys...) start empty
     assert {t: n for t, n in after.items() if t not in before and n} == {}
     with engine.connect() as c:

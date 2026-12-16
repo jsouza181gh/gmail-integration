@@ -27,6 +27,7 @@ const baseCard: ChatCard = {
   batch_query: null,
   batch_total: null,
   batch_no: null,
+  mail: null,
 }
 
 export function card(over: Partial<ChatCard>): ChatCard {
@@ -124,3 +125,9 @@ export function turn(assistant: Partial<ChatMessage>, user: Partial<ChatMessage>
     assistant: message({ id: 2, role: 'assistant', text: '', status: 'queued', ...assistant }),
   }
 }
+
+export const sendCard = card({
+  id: 16,
+  kind: 'send',
+  mail: { to: 'maria@exemplo.com', subject: 'Oi', body: 'oi!', sent_id: null },
+})
