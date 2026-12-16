@@ -209,6 +209,7 @@ EXPECTED_SLICES = {
     "propose_preference": ({"cards", "chat"}, set()),
     "propose_promotion": ({"cards", "chat", "rules"}, set()),
     "propose_policy": ({"cards", "chat"}, set()),
+    "propose_send_email": ({"cards", "chat"}, set()),
 }
 
 

@@ -100,7 +100,7 @@ def test_seed_agent_config_v1(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -
         rows = c.execute(
             text("select version, active, max_turns from agent_configs order by version")
         ).all()
-    assert [tuple(r) for r in rows] == [(1, False, 4), (2, False, 4), (3, True, 4)]
+    assert [tuple(r) for r in rows] == [(1, False, 4), (2, False, 4), (3, False, 4), (4, True, 4)]
 
 
 def test_chat_columns_and_seeded_chat_prompt(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -135,7 +135,7 @@ def test_migration_0016_activates_v2_and_rolls_back(
 ) -> None:
     from src.agent.prompts import CHAT_PROMPT_V2
 
-    cfg, url = _upgraded(tmp_path, monkeypatch)
+    cfg, url = _upgraded(tmp_path, monkeypatch, "0020")
     with create_engine(url).connect() as c:
         active = c.execute(text("select version, chat_prompt, decide_prompt from agent_configs"
                                 " where active")).one()
@@ -170,7 +170,7 @@ def test_migration_0018_backfill_attachment_constraint(
 def test_migration_0020_activates_chat_prompt_v3(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     from src.agent.prompts import CHAT_PROMPT_V3
 
-    _, url = _upgraded(tmp_path, monkeypatch)
+    _, url = _upgraded(tmp_path, monkeypatch, "0020")
     with create_engine(url).connect() as c:
         prompt = c.execute(text("select chat_prompt from agent_configs where active")).scalar()
     assert prompt == CHAT_PROMPT_V3
@@ -208,3 +208,23 @@ def test_migration_0023_keeps_the_existing_user_and_rolls_back(
     assert "google_sub" not in {c["name"] for c in insp.get_columns("users")}
     with create_engine(url).connect() as c:
         assert c.execute(text("select password_hash from users where id = 7")).scalar() == "h"
+
+
+def test_migration_0027_send_cards_and_prompt_v4(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from src.agent.prompts import CHAT_PROMPT_V3, CHAT_PROMPT_V4
+
+    cfg, url = _upgraded(tmp_path, monkeypatch)
+    with create_engine(url).connect() as c:
+        rows = c.execute(text(
+            "select gmail_account_id, chat_prompt from agent_configs where active"
+        )).all()
+    assert rows and all(r[1] == CHAT_PROMPT_V4 for r in rows)
+    assert {"mail_to", "mail_subject", "mail_body", "sent_id"} <= {
+        c["name"] for c in inspect(create_engine(url)).get_columns("chat_cards")
+    }
+    command.downgrade(cfg, "0026")
+    with create_engine(url).connect() as c:
+        prompts = c.execute(text("select chat_prompt from agent_configs where active")).scalars().all()
+    assert prompts and all(p == CHAT_PROMPT_V3 for p in prompts)

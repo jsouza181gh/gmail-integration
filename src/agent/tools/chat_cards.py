@@ -28,6 +28,7 @@ from src.agent.rules import RuleCondition
 from src.agent.state import StateUpdate
 from src.agent.tools.mail import NoState
 from src.agent.tools.refs import remember
+from src.gmail.send import BODY_MAX, SUBJECT_MAX, clean_address
 from src.agent.types import (
     NEVER_AUTO,
     ActionKind,
@@ -44,6 +45,7 @@ from src.agent.types import (
     PreferenceDraft,
     PromoteDraft,
     RuleDraft,
+    SendDraft,
     Trigger,
     Verdict,
     as_action_kind,
@@ -94,7 +96,7 @@ class PromoteCtx(CardCtx):
     rules: RuleReader
 
 
-def _card(ctx: CardCtx, draft: ActionsDraft | EmailsDraft | DocumentsDraft | RuleDraft
+def _card(ctx: CardCtx, draft: ActionsDraft | EmailsDraft | DocumentsDraft | RuleDraft | SendDraft
           | PreferenceDraft | PromoteDraft | PolicyDraft) -> int:
     return ctx.cards.add_card(ctx.chat.message_id, ctx.chat.channel, draft)
 
@@ -412,3 +414,26 @@ def propose_policy(
         raise ValueError(f"'{target}' nunca pode ficar em auto")
     card = _card(runtime.context, PolicyDraft(target=target, trigger=trigger, policy=policy))
     return f"cartão #{card}: política {target}/{trigger} = {policy}; {WAITING}", None
+
+
+@tool(response_format="content_and_artifact", parse_docstring=True)
+def propose_send_email(
+    to: str, subject: str, body: str, runtime: ToolRuntime[CardCtx, NoState]
+) -> tuple[str, StateUpdate | None]:
+    """Prepare a new e-mail as a card; it goes out only when the user
+    confirms the card. Never claims it was sent.
+
+    Args:
+        to: The one recipient address, exactly as the user gave it.
+        subject: Short subject in pt-BR (make one up if the user gave none).
+        body: The text of the e-mail, saying only what the user asked.
+    """
+    address = clean_address(to)
+    text = body.strip()
+    if not text:
+        raise ValueError("o e-mail está sem texto")
+    if len(text) > BODY_MAX:
+        raise ValueError(f"texto longo demais (máx. {BODY_MAX} caracteres)")
+    title = " ".join(subject.split())[:SUBJECT_MAX] or "(sem assunto)"
+    card = _card(runtime.context, SendDraft(to=address, subject=title, body=text))
+    return f"cartão #{card}: enviar e-mail para {address}; {WAITING}", None

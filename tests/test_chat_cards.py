@@ -16,6 +16,7 @@ from src.agent.types import (
     PreferenceDraft,
     PromoteDraft,
     RuleDraft,
+    SendDraft,
 )
 from src.chat.cards import CardService
 from src.chat.store import CardConflict, ChatStore
@@ -30,9 +31,22 @@ from src.jobs.store import JobStore
 from tests.chat_fakes import add_email
 
 
+class FakeSender:
+    def __init__(self, fail: Exception | None = None) -> None:
+        self.sent: list[tuple[str, str, str]] = []
+        self.fail = fail
+
+    def send(self, to: str, subject: str, body: str) -> str:
+        if self.fail is not None:
+            raise self.fail
+        self.sent.append((to, subject, body))
+        return f"gm{len(self.sent)}"
+
+
 class World:
     def __init__(self, sf: sessionmaker[Session]) -> None:
         self.sf = sf
+        self.sender = FakeSender()
         self.store = ChatStore(sf)
         jobs = JobStore(sf)
         self.rules = RuleAdmin(sf)
@@ -41,6 +55,7 @@ class World:
         self.cards = CardService(
             store=self.store, rules=self.rules, matcher=RuleEngine(sf), kb=KbAdmin(sf),
             policies=PolicyAdmin(sf), approvals=self.approvals, actions=self.actions,
+            sender=self.sender,
         )
         conv = self.store.create_conversation()
         self.assistant_id = self.store.start_turn(conv.id, text="oi").assistant.id
@@ -161,3 +176,34 @@ def test_info_card_cannot_be_confirmed(w: World) -> None:
         w.cards.confirm(card_id)
     with pytest.raises(CardConflict):
         w.cards.cancel(card_id)
+
+
+def _send_draft() -> SendDraft:
+    return SendDraft(to="ana@exemplo.com", subject="Oi", body="oi!")
+
+
+def test_send_card_goes_out_only_on_confirm(w: World) -> None:
+    card_id = w.card(_send_draft())
+    proposed = w.store.card(card_id)
+    assert proposed is not None and proposed.status == "proposed" and w.sender.sent == []
+    assert proposed.mail is not None and proposed.mail.to == "ana@exemplo.com"
+    view = w.cards.confirm(card_id)
+    assert view.status == "confirmed"
+    assert w.sender.sent == [("ana@exemplo.com", "Oi", "oi!")]
+    assert view.mail is not None and view.mail.sent_id == "gm1"
+    with pytest.raises(CardConflict):
+        w.cards.confirm(card_id)
+    assert len(w.sender.sent) == 1
+
+
+def test_cancelled_send_card_never_sends(w: World) -> None:
+    card_id = w.card(_send_draft())
+    assert w.cards.cancel(card_id).status == "cancelled"
+    assert w.sender.sent == []
+
+
+def test_send_card_failure_shows_the_reason(w: World) -> None:
+    w.sender.fail = RuntimeError("quota")
+    view = w.cards.confirm(w.card(_send_draft()))
+    assert view.status == "failed" and view.error is not None and "quota" in view.error
+    assert view.mail is not None and view.mail.sent_id is None

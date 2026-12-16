@@ -25,6 +25,7 @@ from src.agent.types import (
     PreferenceDraft,
     PromoteDraft,
     RuleDraft,
+    SendDraft,
 )
 from src.chat.audio import WavInfo
 from src.chat.batches import batch_done_event, progress_text
@@ -132,6 +133,13 @@ class PolicyView(Schema):
     policy: str
 
 
+class MailView(Schema):
+    to: str
+    subject: str
+    body: str
+    sent_id: str | None
+
+
 class CardView(Schema):
     id: int
     kind: str
@@ -152,6 +160,7 @@ class CardView(Schema):
     batch_query: str | None = None
     batch_total: int | None = None
     batch_no: int | None = None
+    mail: MailView | None = None
 
 
 class CallFailure(Schema):
@@ -579,6 +588,8 @@ class ChatStore:
                 items = [(e, None, None) for e in draft.email_ids]
             case DocumentsDraft():
                 items = [(None, None, a) for a in draft.attachment_ids]
+            case SendDraft():
+                card.mail_to, card.mail_subject, card.mail_body = draft.to, draft.subject, draft.body
         with self.sf.begin() as s:
             s.add(card)
             s.flush()
@@ -610,6 +621,8 @@ class ChatStore:
                 return f"{verdict} {len(c.items)} sugestão(ões)"
             case "emails":
                 return f"{len(c.items)} e-mail(s)"
+            case "send":
+                return f"enviar e-mail para {c.mail.to if c.mail else '?'}"
             case _:
                 return f"{len(c.items)} documento(s)"
 
@@ -673,6 +686,9 @@ class ChatStore:
                 kb_entry_id=c.kb_entry_id,
                 items=tuple(by_card.get(c.id, ())),
                 batch_query=c.batch_query, batch_total=c.batch_total, batch_no=c.batch_no,
+                mail=MailView(to=c.mail_to or "", subject=c.mail_subject or "",
+                              body=c.mail_body or "", sent_id=c.sent_id)
+                if c.kind == "send" else None,
             ))
         return views
 

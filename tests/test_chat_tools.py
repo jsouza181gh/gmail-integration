@@ -252,7 +252,7 @@ def test_chat_registry_offers_only_chat_tools() -> None:
         "list_emails", "list_labels", "search_mail", "read_email", "find_documents",
         "list_rules", "sender_stats", "show_emails", "share_documents", "list_pending",
         "decide_pending", "propose_email_actions", "propose_rule", "propose_preference",
-        "propose_promotion", "propose_policy",
+        "propose_promotion", "propose_policy", "propose_send_email",
     }
     for name in ("classify_email", "get_email_body", "sender_history", "propose_action"):
         entry = reg.get(name)
@@ -374,3 +374,32 @@ def test_chat_prompt_v3_announces_batches_and_reports_results() -> None:
 
     assert "lotes de 50" in CHAT_PROMPT_V3 and "concluído" in CHAT_PROMPT_V3
     assert "propose_email_actions" in CHAT_PROMPT_V3
+
+
+def test_propose_send_email_only_makes_a_card(w: ChatWorld) -> None:
+    res = w.run("propose_send_email", {"to": " Maria <Maria@Exemplo.com> ", "subject": "",
+                                       "body": "oi!"})
+    assert res.ok, res.message.content
+    assert "aguardando confirmação" in res.message.content
+    card = w.store.turn(w.message_id).assistant.cards[0]
+    assert card.kind == "send" and card.status == "proposed"
+    assert card.mail is not None
+    assert (card.mail.to, card.mail.subject, card.mail.body, card.mail.sent_id) == (
+        "maria@exemplo.com", "(sem assunto)", "oi!", None
+    )
+
+
+@pytest.mark.parametrize("args", [
+    {"to": "a@b.com, c@d.com", "subject": "x", "body": "oi"},
+    {"to": "ninguem", "subject": "x", "body": "oi"},
+    {"to": "a@b.com", "subject": "x", "body": "   "},
+])
+def test_propose_send_email_refuses_bad_input(w: ChatWorld, args: JsonArgs) -> None:
+    res = w.run("propose_send_email", args)
+    assert not res.ok and w.cards() == []
+
+
+def test_chat_prompt_v4_offers_sending_by_card() -> None:
+    from src.agent.prompts import CHAT_PROMPT_V4
+
+    assert "propose_send_email" in CHAT_PROMPT_V4 and "lotes de 50" in CHAT_PROMPT_V4

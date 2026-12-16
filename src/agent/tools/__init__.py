@@ -24,6 +24,7 @@ from src.agent.tools.chat_cards import (
     propose_preference,
     propose_promotion,
     propose_rule,
+    propose_send_email,
     share_documents,
     show_emails,
 )
@@ -79,6 +80,7 @@ SLICES: dict[str, tuple[type[BaseModel], type[BaseModel]]] = {
     "propose_preference": (CardCtx, NoState),
     "propose_promotion": (PromoteCtx, NoState),
     "propose_policy": (CardCtx, NoState),
+    "propose_send_email": (CardCtx, NoState),
 }
 
 
@@ -253,6 +255,12 @@ def build_registry() -> Registry:
         ),
         AgentTool(
             propose_policy,
+            context_of=lambda c: CardCtx(cards=c.cards, chat=chat_of(c)),
+            state_of=_no_state,
+            contexts=CHAT,
+        ),
+        AgentTool(
+            propose_send_email,
             context_of=lambda c: CardCtx(cards=c.cards, chat=chat_of(c)),
             state_of=_no_state,
             contexts=CHAT,

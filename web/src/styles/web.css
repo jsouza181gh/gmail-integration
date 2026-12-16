@@ -159,6 +159,7 @@ button.ia-bottomnav__item { border: 0; background: none; cursor: pointer; }
 .chat-card > .chat-card__item:first-child { border-top: 0; }
 /* The chat column is --surface, the same as a document card: lift it like the other cards. */
 .chat-main .doc-card { background: var(--card); }
+.chat-card__mail { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; padding: 12px 14px; border-radius: 14px; background: var(--raised); }
 .chat-card__text { display: flex; flex-direction: column; min-width: 0; flex: 1 1 0; }
 .chat-card__kind { flex: none; width: 84px; text-align: center; font-size: 12px; line-height: 24px; border-radius: var(--radius-full); background: var(--raised); color: var(--ink-muted); }
 .chat-card__kind-inline { display: none; }

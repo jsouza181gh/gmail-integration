@@ -20,6 +20,7 @@ from src.chat.cards import CardService
 from src.chat.store import ChatStore
 from src.db.models import User
 from src.gmail.clients import GmailClients
+from src.gmail.send import GmailSender
 from src.indexing.store import IndexStore
 from src.jobs.store import JobStore
 from src.llm.accounts import KeyResolver
@@ -121,6 +122,7 @@ class ApiDeps:
             policies=PolicyAdmin(sf, clock),
             approvals=approvals,
             actions=ActionService(sf, jobs, PolicyResolver(sf), clock),
+            sender=GmailSender(gmail),
             clock=clock,
         )
         return cls(

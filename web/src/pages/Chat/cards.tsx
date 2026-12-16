@@ -38,6 +38,7 @@ const SCOPES: Record<string, string> = {
 function Outcome({ card }: { card: ChatCard }) {
   if (card.status === 'confirmed') {
     // a suggestions card confirmed with "Recusar todas" was a refusal, not an approval
+    if (card.kind === 'send') return <Badge tone="accent">Enviado</Badge>
     return card.verdict === 'reject' ? <Badge>Recusada</Badge> : <Badge tone="accent">Confirmada</Badge>
   }
   if (card.status === 'cancelled') return <Badge>Cancelada</Badge>
@@ -73,7 +74,19 @@ function useBusy(): [boolean, (run: () => Promise<void>) => void] {
   return [busy, run]
 }
 
-function DecideButtons({ card, h, opts }: { card: ChatCard; h: CardHandlers; opts?: ConfirmOptions }) {
+function DecideButtons({
+  card,
+  h,
+  opts,
+  confirmLabel = 'Confirmar',
+  confirmIcon = 'check',
+}: {
+  card: ChatCard
+  h: CardHandlers
+  opts?: ConfirmOptions
+  confirmLabel?: string
+  confirmIcon?: 'check' | 'send'
+}) {
   const [busy, run] = useBusy()
   if (card.status !== 'proposed') return null
   return (
@@ -84,8 +97,8 @@ function DecideButtons({ card, h, opts }: { card: ChatCard; h: CardHandlers; opt
         disabled={busy}
         onClick={() => run(() => h.onConfirm(card.id, opts))}
       >
-        <Icon name="check" />
-        Confirmar
+        <Icon name={confirmIcon} />
+        {confirmLabel}
       </button>
       <button type="button" className="ia-btn ia-btn--sm" disabled={busy} onClick={() => run(() => h.onAdjust(card.id))}>
         Ajustar
@@ -347,6 +360,28 @@ function DocumentsCard({ card }: { card: ChatCard }) {
   )
 }
 
+function SendCard({ card, h }: { card: ChatCard; h: CardHandlers }) {
+  const m = card.mail
+  if (!m) return null
+  return (
+    <Shell label="Enviar e-mail" card={card}>
+      <dl className="kv">
+        <dt>Para</dt>
+        <dd>{m.to}</dd>
+        <dt>Assunto</dt>
+        <dd>{m.subject}</dd>
+      </dl>
+      <p className="t-body chat-card__mail">{m.body}</p>
+      {card.status === 'proposed' ? (
+        <p className="t-small ia-muted" style={{ margin: 0 }}>
+          Sai da sua conta do Gmail só quando você tocar em Enviar.
+        </p>
+      ) : null}
+      <DecideButtons card={card} h={h} confirmLabel="Enviar" confirmIcon="send" />
+    </Shell>
+  )
+}
+
 export function CardView({ card, h }: { card: ChatCard; h: CardHandlers }) {
   switch (card.kind) {
     case 'rule':
@@ -363,5 +398,7 @@ export function CardView({ card, h }: { card: ChatCard; h: CardHandlers }) {
       return <EmailsCard card={card} />
     case 'documents':
       return <DocumentsCard card={card} />
+    case 'send':
+      return <SendCard card={card} h={h} />
   }
 }

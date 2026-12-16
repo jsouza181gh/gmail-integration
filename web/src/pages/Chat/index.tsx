@@ -151,6 +151,13 @@ export default function Chat() {
   }
 
   const [sheet, setSheet] = useState(false)
+  // Phones: close the on-screen keyboard before the sheet covers the page. With it
+  // left open, switching conversations from the sheet could leave the composer
+  // unpainted and dead to taps on Android Chrome.
+  const openSheet = () => {
+    if (document.activeElement instanceof HTMLElement) document.activeElement.blur()
+    setSheet(true)
+  }
   const newConv = () => void attempt(chat.newConversation, 'Não foi possível abrir uma conversa.')
   const send = (t: string) => attempt(() => chat.send(t, chosen), 'Não foi possível enviar.')
   const empty = !chat.loading && !chat.loadError && chat.messages.length === 0
@@ -178,7 +185,7 @@ export default function Chat() {
             type="button"
             className="chat-title-btn"
             aria-label={`Trocar de conversa: ${title}`}
-            onClick={() => setSheet(true)}
+            onClick={openSheet}
           >
             <span className="truncate">{title}</span>
             <Icon name="chevrondown" />
