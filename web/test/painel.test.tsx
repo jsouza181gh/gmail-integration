@@ -4,10 +4,11 @@ import { http } from 'msw'
 import { afterEach, expect, test, vi } from 'vitest'
 import type { KeysStatus, Settings } from '../src/api/schemas'
 import * as nav from '../src/lib/nav'
+import { board } from './fixtures'
 import { json, noContent, renderApp, signedIn } from './render'
 import { server } from './server'
 
-const EMPTY_RELEVANT = { items: [], total: 0, all: 0, due_soon: 0 }
+const EMPTY_RELEVANT = board()
 
 const keys: KeysStatus = { configured: true, has_backfill_key: false, validated_at: '2026-11-20T10:00:00Z', last_error: null }
 const settings: Settings = {

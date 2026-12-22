@@ -2,141 +2,219 @@ import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http } from 'msw'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
-import { action, backfillStatus, backfillStatusNulls, emailItem, emailItemNulls } from './fixtures'
+import { action, backfillStatus, backfillStatusNulls, board, emailItem, emailItemNulls } from './fixtures'
 import { server } from './server'
-import { json, renderApp, signedIn, paged } from './render'
+import { json, noContent, renderApp, signedIn } from './render'
+
+vi.mock('../src/lib/deferred', async (orig) => ({
+  ...(await orig<typeof import('../src/lib/deferred')>()),
+  DECISION_DELAY_MS: 200,
+}))
 
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ['Date'] })
-  vi.setSystemTime(new Date(2026, 10, 19, 12, 0, 0))
+  vi.setSystemTime(new Date(2026, 10, 19, 12, 0, 0)) // a Thursday
 })
 afterEach(() => vi.useRealTimers())
 
-const withDoc = { ...emailItem, id: 'a', subject: 'Conta da Light', deadline: '2026-11-21', has_document: true }
-const withoutDoc = { ...emailItem, id: 'b', subject: 'Entrevista técnica', deadline: '2026-11-25', has_document: false, due_soon: false }
+const light = { ...emailItem, id: 'a', subject: 'Conta da Light', deadline: '2026-11-21', has_document: true }
+const school = { ...emailItem, id: 'b', subject: 'Rematrícula', deadline: '2026-11-19', has_document: false }
+const invite = { ...emailItem, id: 'c', subject: 'Convite para palestra', deadline: null, has_document: false }
+const tax = { ...emailItem, id: 'd', subject: 'IPTU 2027', deadline: '2026-12-12' }
+const course = { ...emailItem, id: 'e', subject: 'Curso', deadline: '2026-12-20' }
 const pending = Array.from({ length: 12 }, (_, i) => ({ ...action, id: i + 1 }))
 
-type Item = typeof emailItem
-
-/** The server side of /api/emails/relevant: filter, then page; counts ignore the filter. */
-function relevantPage(items: Item[], request: Request) {
-  const f = new URL(request.url).searchParams.get('filter') ?? 'all'
-  const list = items.filter((e) => f === 'all' || (f === 'deadline' ? e.deadline !== null : e.has_document === true))
-  return { ...paged(list, request), all: items.length, due_soon: items.filter((e) => e.due_soon).length }
-}
-
-function load(items: unknown[], backfill: unknown = backfillStatus) {
+/** The server side: what was marked leaves the board, as in src/api/relevant.py. */
+function load(blocks: Parameters<typeof board>[0], opts: { backfill?: unknown; fail?: boolean } = {}) {
   signedIn(pending)
+  const posts: { path: string; body: unknown }[] = []
+  const gone = new Set<string>()
+  const mark = async ({ request, params }: { request: Request; params: Record<string, unknown> }) => {
+    const text = await request.text()
+    posts.push({ path: new URL(request.url).pathname, body: text ? JSON.parse(text) : null })
+    if (opts.fail) return json({ detail: 'erro' }, 500)
+    gone.add(String(params.id))
+    return noContent()
+  }
   server.use(
-    http.get('/api/emails/relevant', ({ request }) => json(relevantPage(items as Item[], request) as never)),
-    http.get('/api/backfill', () => json(backfill as never)),
+    http.get('/api/emails/relevant', () => json(board(blocks, gone) as never)),
+    http.get('/api/backfill', () => json((opts.backfill ?? backfillStatus) as never)),
+    http.post('/api/emails/:id/done', mark as never),
+    http.post('/api/emails/:id/seen', mark as never),
+    http.post('/api/emails/:id/snooze', mark as never),
   )
+  return posts
 }
 
-test('renders_items_in_order_with_title_and_links', async () => {
-  load([withDoc, withoutDoc, { ...withoutDoc, id: 'c' }, { ...withoutDoc, id: 'd' }])
+const block = (name: string) => within(screen.getByRole('region', { name }))
+const settle = (ms: number) => new Promise((r) => setTimeout(r, ms))
+
+test('blocks_render_in_order_and_empty_ones_disappear', async () => {
+  load({ deadlines: [school, light], later: [tax] })
   renderApp('/')
-  expect(await screen.findByRole('heading', { name: /^4 coisas pedem atenção/ })).toBeInTheDocument()
-  const rows = within(screen.getByRole('region', { name: 'E-mails relevantes' })).getAllByRole('link')
-  expect(rows[0]).toHaveAttribute('href', '/caixa/a')
-  expect(rows[0]).toHaveTextContent('Conta da Light')
-  expect(rows[0]).toHaveTextContent('Vence em 2 dias')
-  expect(rows[1]).toHaveTextContent('Vence 25/11')
-  expect(await screen.findByText(/12 sugestões do agente esperando você/)).toBeInTheDocument()
+  await screen.findByRole('region', { name: 'Prazos próximos' })
+  const rows = block('Prazos próximos').getAllByRole('link')
+  expect(rows[0]).toHaveAttribute('href', '/caixa/b')
+  expect(rows[0]).toHaveTextContent('Vence hoje')
+  expect(rows[1]).toHaveTextContent('Vence em 2 dias')
+  expect(screen.queryByRole('region', { name: 'Ainda não vistos' })).not.toBeInTheDocument()
+  expect(screen.getByRole('region', { name: 'Mais para frente' })).toBeInTheDocument()
+  expect(screen.queryByText('Ordenado por prazo')).not.toBeInTheDocument()
+  expect(await screen.findByText(/sugestões/)).toHaveTextContent('12 sugestões para aprovar')
 })
 
-test('document_filter_hides_others_and_empty_filter_has_message', async () => {
-  load([withoutDoc, { ...withoutDoc, id: 'c' }])
+test('done_hides_the_item_at_once_and_saves_later', async () => {
+  const posts = load({ deadlines: [school, light] })
   const user = userEvent.setup()
   renderApp('/')
-  await screen.findByRole('heading', { name: /^2 coisas pedem atenção/ })
-  await user.click(screen.getByRole('button', { name: 'Com documento' }))
-  expect(screen.getByText('Nada aqui com esse filtro.')).toBeInTheDocument()
-  await user.click(screen.getByRole('button', { name: /^Todos/ }))
-  expect(screen.queryByText('Nada aqui com esse filtro.')).not.toBeInTheDocument()
+  await screen.findByText('Rematrícula')
+  await user.click(block('Prazos próximos').getAllByRole('button', { name: 'Feito' })[0]!)
+  expect(screen.queryByText('Rematrícula')).not.toBeInTheDocument()
+  expect(screen.getByText('Marcado como feito')).toBeInTheDocument()
+  expect(posts).toEqual([])
+  await waitFor(() => expect(posts).toEqual([{ path: '/api/emails/b/done', body: null }]))
 })
 
-test('zero_relevant_shows_calm_empty_state', async () => {
-  load([])
+test('undo_brings_the_item_back_and_saves_nothing', async () => {
+  const posts = load({ unseen: [invite] })
+  const user = userEvent.setup()
   renderApp('/')
-  expect(await screen.findByRole('heading', { name: /^Nada pede atenção agora/ })).toBeInTheDocument()
-  expect(screen.getByText(/Nenhum e-mail relevante/)).toBeInTheDocument()
+  await user.click(await screen.findByRole('button', { name: 'Já vi' }))
+  expect(screen.queryByText('Convite para palestra')).not.toBeInTheDocument()
+  expect(screen.getByText('Marcado como visto')).toBeInTheDocument()
+  await user.click(screen.getByRole('button', { name: /Desfazer/ }))
+  expect(screen.getByText('Convite para palestra')).toBeInTheDocument()
+  await settle(300)
+  expect(posts).toEqual([])
+})
+
+test('two_done_in_a_row_stay_hidden_after_refetch', async () => {
+  const posts = load({ deadlines: [school, light], unseen: [invite] })
+  const user = userEvent.setup()
+  renderApp('/')
+  await screen.findByText('Rematrícula')
+  await user.click(screen.getAllByRole('button', { name: 'Feito' })[0]!)
+  await user.click(screen.getAllByRole('button', { name: 'Feito' })[0]!)
+  // the first was sent at once and the list refetched while the second still waits
+  await waitFor(() => expect(posts.map((p) => p.path)).toEqual(['/api/emails/b/done']))
+  expect(screen.queryByText('Conta da Light')).not.toBeInTheDocument()
+  await waitFor(() => expect(posts).toHaveLength(2))
+  await settle(50)
+  expect(screen.queryByText('Conta da Light')).not.toBeInTheDocument()
+  expect(screen.queryByText('Rematrícula')).not.toBeInTheDocument()
+  expect(screen.getByText('Convite para palestra')).toBeInTheDocument()
+})
+
+test('failed_done_returns_the_item_with_a_message', async () => {
+  load({ deadlines: [school] }, { fail: true })
+  const user = userEvent.setup()
+  renderApp('/')
+  await user.click(await screen.findByRole('button', { name: 'Feito' }))
+  expect(await screen.findByText('Não foi possível salvar. Tente de novo.')).toBeInTheDocument()
+  expect(screen.getByText('Rematrícula')).toBeInTheDocument()
+})
+
+test('failed_done_returns_the_item_even_when_the_list_cannot_reload', async () => {
+  load({ deadlines: [school] }, { fail: true })
+  const user = userEvent.setup()
+  renderApp('/')
+  await user.click(await screen.findByRole('button', { name: 'Feito' }))
+  server.use(http.get('/api/emails/relevant', () => json({ detail: 'erro' }, 500)))
+  expect(await screen.findByText('Não foi possível salvar. Tente de novo.')).toBeInTheDocument()
+  await settle(100)
+  expect(screen.getByText('Rematrícula')).toBeInTheDocument()
+})
+
+test('snooze_menu_picks_a_day', async () => {
+  const posts = load({ deadlines: [light] })
+  const user = userEvent.setup()
+  renderApp('/')
+  await user.click(await screen.findByRole('button', { name: 'Lembrar depois' }))
+  const menu = screen.getByRole('menu', { name: 'Lembrar depois' })
+  expect(within(menu).getAllByRole('menuitem').map((i) => i.textContent)).toEqual([
+    'Amanhã de manhã', 'Segunda-feira', 'Escolher data',
+  ])
+  await user.click(within(menu).getByRole('menuitem', { name: 'Segunda-feira' }))
+  expect(screen.queryByText('Conta da Light')).not.toBeInTheDocument()
+  expect(screen.getByText('Volta em 23/11')).toBeInTheDocument()
+  await waitFor(() => expect(posts).toEqual([{ path: '/api/emails/a/snooze', body: { until: '2026-11-23' } }]))
+})
+
+test('snooze_menu_takes_any_date_ahead', async () => {
+  const posts = load({ unseen: [invite] })
+  const user = userEvent.setup()
+  renderApp('/')
+  await user.click(await screen.findByRole('button', { name: 'Lembrar depois' }))
+  await user.click(screen.getByRole('menuitem', { name: 'Escolher data' }))
+  const input = screen.getByLabelText('Escolher data')
+  expect(input).toHaveAttribute('min', '2026-11-20')
+  await user.type(input, '2026-12-01')
+  await user.click(screen.getByRole('button', { name: 'Lembrar' }))
+  await waitFor(() => expect(posts).toEqual([{ path: '/api/emails/c/snooze', body: { until: '2026-12-01' } }]))
+})
+
+test('snooze_menu_works_with_the_keyboard', async () => {
+  load({ unseen: [invite] })
+  const user = userEvent.setup()
+  renderApp('/')
+  const button = await screen.findByRole('button', { name: 'Lembrar depois' })
+  await user.click(button)
+  expect(screen.getByRole('menuitem', { name: 'Amanhã de manhã' })).toHaveFocus()
+  await user.keyboard('{ArrowDown}')
+  expect(screen.getByRole('menuitem', { name: 'Segunda-feira' })).toHaveFocus()
+  await user.keyboard('{Escape}')
+  expect(screen.queryByRole('menu')).not.toBeInTheDocument()
+  expect(button).toHaveFocus()
+})
+
+test('later_block_starts_collapsed_and_shows_the_next_deadline', async () => {
+  load({ later: [tax, course] })
+  const user = userEvent.setup()
+  renderApp('/')
+  const head = await screen.findByRole('button', { name: /^Mais para frente/ })
+  expect(head).toHaveAttribute('aria-expanded', 'false')
+  expect(head).toHaveTextContent('Próximo: IPTU 2027, 12/12')
+  expect(screen.queryByRole('link', { name: /IPTU 2027/ })).not.toBeInTheDocument()
+  await user.click(head)
+  expect(block('Mais para frente').getAllByRole('link')).toHaveLength(2)
+  expect(block('Mais para frente').getAllByRole('button', { name: 'Feito' })).toHaveLength(2)
+})
+
+test('block_with_more_than_ten_items_paginates', async () => {
+  const many = Array.from({ length: 12 }, (_, i) => ({ ...invite, id: `r${i}`, subject: `Relevante ${i + 1}` }))
+  load({ unseen: many })
+  const user = userEvent.setup()
+  renderApp('/')
+  await screen.findByText('Relevante 1')
+  expect(block('Ainda não vistos').getAllByRole('link')).toHaveLength(10)
+  await user.click(screen.getByRole('button', { name: 'Página 2' }))
+  expect(screen.getByText('Relevante 12')).toBeInTheDocument()
+})
+
+test('all_empty_shows_nothing_pending', async () => {
+  load({})
+  renderApp('/')
+  expect(await screen.findByText('Nada pede sua atenção agora.')).toBeInTheDocument()
 })
 
 test('null_fields_render_placeholders_without_crashing', async () => {
-  load([emailItemNulls])
+  load({ unseen: [emailItemNulls], later: [{ ...emailItemNulls, id: 'z', deadline: '2026-12-12' }] })
   renderApp('/')
-  const row = (await screen.findAllByRole('link', { name: /sem assunto/ }))[0]!
-  expect(row).toHaveTextContent('(sem assunto)')
+  const row = await screen.findByRole('link', { name: /sem assunto/ })
   expect(row).toHaveTextContent('—')
   expect(document.body).not.toHaveTextContent('Invalid Date')
 })
 
 test('backfill_without_percent_has_no_nan', async () => {
-  load([withDoc], backfillStatusNulls)
+  load({ deadlines: [light] }, { backfill: backfillStatusNulls })
   renderApp('/')
-  await screen.findByRole('heading', { name: /^1 coisa pede atenção/ })
   expect(await screen.findByText(/Histórico/)).toBeInTheDocument()
   expect(document.body).not.toHaveTextContent('NaN')
 })
 
 test('summary_failure_does_not_hide_the_list', async () => {
-  signedIn([])
-  server.use(
-    http.get('/api/emails/relevant', ({ request }) => json(relevantPage([withDoc], request) as never)),
-    http.get('/api/backfill', () => json({ detail: 'erro' }, 500)),
-  )
+  load({ deadlines: [light] })
+  server.use(http.get('/api/backfill', () => json({ detail: 'erro' }, 500)))
   renderApp('/')
   expect(await screen.findByText('Conta da Light')).toBeInTheDocument()
-})
-
-test('pages_of_ten_from_the_server_and_filter_goes_back_to_page_one', async () => {
-  const many = Array.from({ length: 12 }, (_, i) => ({ ...withoutDoc, id: `r${i}`, subject: `Relevante ${i + 1}` }))
-  const urls: URL[] = []
-  signedIn(pending)
-  server.use(
-    http.get('/api/emails/relevant', ({ request }) => {
-      urls.push(new URL(request.url))
-      return json(relevantPage(many, request) as never)
-    }),
-    http.get('/api/backfill', () => json(backfillStatus as never)),
-  )
-  const user = userEvent.setup()
-  renderApp('/')
-  expect(await screen.findByRole('heading', { name: /^12 coisas pedem atenção/ })).toBeInTheDocument()
-  const list = () => within(screen.getByRole('region', { name: 'E-mails relevantes' }))
-  expect(list().getAllByRole('link')).toHaveLength(10)
-  await user.click(screen.getByRole('button', { name: 'Página 2' }))
-  expect(await screen.findByText('Relevante 12')).toBeInTheDocument()
-  expect(urls.at(-1)?.searchParams.get('offset')).toBe('10')
-  await user.click(screen.getByRole('button', { name: 'Com prazo' }))
-  await waitFor(() => expect(urls.at(-1)?.searchParams.get('offset')).toBe('0'))
-  expect(urls.at(-1)?.searchParams.get('filter')).toBe('deadline')
-})
-
-test('greeting_streams_from_the_server_with_the_logo', async () => {
-  load([withDoc])
-  const enc = new TextEncoder()
-  const frames =
-    'event: text\ndata: {"text":"Bom dia, João!"}\n\n' +
-    'event: done\ndata: {"text":"Bom dia, João! 1 coisa pede atenção hoje."}\n\n'
-  server.use(
-    http.get(
-      '/api/home/greeting',
-      () =>
-        new Response(
-          new ReadableStream<Uint8Array>({
-            start(c) {
-              c.enqueue(enc.encode(frames))
-              c.close()
-            },
-          }),
-          { headers: { 'Content-Type': 'text/event-stream' } },
-        ),
-    ),
-  )
-  renderApp('/')
-  const head = await screen.findByRole('heading', { name: 'Bom dia, João! 1 coisa pede atenção hoje.' })
-  await waitFor(() => expect(head).toHaveAttribute('aria-busy', 'false'))
-  expect(within(head.closest('header') as HTMLElement).getByRole('img', { name: 'Crivo' })).toBeInTheDocument()
 })

@@ -196,3 +196,33 @@ test('attachment_card_shows_title_and_amount', async () => {
   expect(await within(detail).findByText('Boleto Light novembro/2026')).toBeInTheDocument()
   expect(within(detail).getByText(/R\$ 189,90/)).toBeInTheDocument()
 })
+
+function countSeen(): string[] {
+  const seen: string[] = []
+  server.use(
+    http.post('/api/emails/:id/seen', ({ params }) => {
+      seen.push(String(params.id))
+      return noContent()
+    }),
+  )
+  return seen
+}
+
+test('opening_an_email_marks_it_seen_once', async () => {
+  load()
+  const seen = countSeen()
+  const user = userEvent.setup()
+  renderApp('/caixa')
+  await user.click(await screen.findByRole('link', { name: /Sua fatura fechou/ }))
+  await screen.findByRole('heading', { name: 'Sua fatura fechou' })
+  await waitFor(() => expect(seen).toEqual(['e9']))
+})
+
+test('first_email_shown_by_default_is_not_marked_seen', async () => {
+  load()
+  const seen = countSeen()
+  renderApp('/caixa')
+  await screen.findByRole('heading', { name: 'Sua conta de novembro chegou' })
+  await new Promise((r) => setTimeout(r, 50))
+  expect(seen).toEqual([])
+})

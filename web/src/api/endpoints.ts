@@ -53,9 +53,11 @@ export interface EmailFilters {
 }
 export const listEmails = (p: EmailFilters = {}) =>
   request('GET', '/api/emails', { query: { ...p }, schema: s.EmailPage })
-export type RelevantFilter = 'all' | 'deadline' | 'document'
-export const relevantEmails = (p: { filter?: RelevantFilter; offset?: number; limit?: number } = {}) =>
-  request('GET', '/api/emails/relevant', { query: { ...p }, schema: s.RelevantPage })
+export const relevantBoard = () => request('GET', '/api/emails/relevant', { schema: s.RelevantBoard })
+export const markSeen = (id: string) => request('POST', `/api/emails/${enc(id)}/seen`)
+export const markDone = (id: string) => request('POST', `/api/emails/${enc(id)}/done`)
+export const snooze = (id: string, until: string) =>
+  request('POST', `/api/emails/${enc(id)}/snooze`, { body: { until } })
 export const emailDetail = (id: string) =>
   request('GET', `/api/emails/${enc(id)}`, { schema: s.EmailDetail })
 export const reclassify = (id: string, category: string, comment?: string) =>

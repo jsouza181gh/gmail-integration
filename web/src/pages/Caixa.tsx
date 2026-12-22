@@ -1,8 +1,9 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router'
-import { approve, categories, emailDetail, listEmails, reclassify, reject } from '../api/endpoints'
+import { approve, categories, emailDetail, listEmails, markSeen, reclassify, reject } from '../api/endpoints'
 import { ApiError } from '../api/errors'
+import { qk } from '../api/hooks'
 import type { Action, DocumentOut } from '../api/schemas'
 import { useDebounced } from '../lib/debounce'
 import { DECISION_DELAY_MS, useDeferred } from '../lib/deferred'
@@ -38,6 +39,15 @@ export default function Caixa() {
   const [search, setSearch] = useState('')
   const q = useDebounced(search.trim(), 300)
   const [now] = useState(() => new Date())
+
+  // Only an e-mail the user opened counts as seen, not the one shown by default.
+  const qc = useQueryClient()
+  useEffect(() => {
+    if (!emailId) return
+    markSeen(emailId)
+      .then(() => qc.invalidateQueries({ queryKey: qk.relevant }))
+      .catch(() => {}) // the next opening marks it
+  }, [emailId, qc])
 
   const taxonomy = useQuery({ queryKey: ['categories'], queryFn: categories })
   const [page, setPage] = usePage(`${category ?? ''}|${onlyRelevant}|${q}`)

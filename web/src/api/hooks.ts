@@ -20,6 +20,7 @@ export const qk = {
   me: ['me'] as const,
   pending: ['actions', 'pending'] as const,
   backfill: ['backfill'] as const,
+  relevant: ['emails', 'relevant'] as const,
   warnings: ['warnings'] as const,
 }
 

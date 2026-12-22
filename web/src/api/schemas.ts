@@ -29,8 +29,13 @@ export type EmailListItem = z.infer<typeof EmailListItem>
 export const EmailPage = page(EmailListItem)
 export type EmailPage = z.infer<typeof EmailPage>
 
-export const RelevantPage = page(EmailListItem).extend({ all: int, due_soon: int })
-export type RelevantPage = z.infer<typeof RelevantPage>
+/** What still asks for attention, in blocks (src/api/relevant.py). */
+export const RelevantBoard = z.object({
+  deadlines: page(EmailListItem),
+  unseen: page(EmailListItem),
+  later: page(EmailListItem),
+})
+export type RelevantBoard = z.infer<typeof RelevantBoard>
 
 export const DocumentOut = z.object({
   id: int,
