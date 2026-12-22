@@ -46,8 +46,10 @@ a.ia-row { color: var(--ink); }
 .sn-toggle + .sn-foot { margin-top: 0; }
 button.ia-bottomnav__item { border: 0; background: none; cursor: pointer; }
 
-.sheet-scrim { position: fixed; inset: 0; z-index: 30; background: #000000a6; display: flex; flex-direction: column; justify-content: flex-end; }
-.sheet { border-radius: 24px 24px 0 0; padding: 8px 12px calc(16px + env(safe-area-inset-bottom)); display: grid; gap: 2px; background: var(--surface); }
+.sheet-scrim { position: fixed; inset: 0; z-index: 30; background: #000000a6; display: flex; flex-direction: column; justify-content: flex-end; touch-action: none; }
+/* The page behind an open sheet stays put; a sheet taller than the screen scrolls by itself. */
+body:has(.sheet-scrim) { overflow: hidden; }
+.sheet { max-height: 100%; overflow-y: auto; overscroll-behavior: contain; border-radius: 24px 24px 0 0; padding: 8px 12px calc(16px + env(safe-area-inset-bottom)); display: grid; gap: 2px; background: var(--surface); }
 /* The handle is a wide touch target; pull it down to close (SheetGrip). align-self
    centers it in flex sheets, justify-self in grid ones. */
 .sheet__handle { justify-self: stretch; align-self: stretch; display: flex; justify-content: center; padding: 12px 0 10px; margin-top: -8px; touch-action: none; cursor: grab; }
