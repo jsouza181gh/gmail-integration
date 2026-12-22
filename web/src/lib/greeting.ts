@@ -1,3 +1,5 @@
+export const NAME_MAX = 40 // same as src/accounts/name.py
+
 export type Period = 'Bom dia' | 'Boa tarde' | 'Boa noite'
 
 export function period(now: Date): Period {

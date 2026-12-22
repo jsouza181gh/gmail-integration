@@ -25,6 +25,8 @@ export const googleSignup = (token: string) =>
 export const googleLogin = () => request('POST', '/api/entry/login', { schema: s.GoogleUrl })
 export const onboardingState = () =>
   request('GET', '/api/onboarding/state', { schema: s.OnboardingState })
+export const saveOnboardingName = (name: string) =>
+  request('POST', '/api/onboarding/name', { body: { name } })
 export const totpStart = () => request('POST', '/api/onboarding/totp/start', { schema: s.TotpStart })
 export const totpConfirm = (code: string) =>
   request('POST', '/api/onboarding/totp/confirm', { body: { code }, schema: s.RecoveryCodes })
@@ -227,6 +229,7 @@ export const platformEvents = (p: { offset?: number; limit?: number } = {}) =>
   request('GET', '/api/admin/security/events', { query: { ...p }, schema: s.SecurityEventPage })
 // --- account (leaving) --------------------------------------------------
 export const account = () => request('GET', '/api/account', { schema: s.AccountInfo })
+export const saveAccountName = (name: string) => request('PUT', '/api/account/name', { body: { name } })
 export const disconnectGmail = () => request('POST', '/api/account/disconnect')
 export interface DeleteAccountBody {
   email: string

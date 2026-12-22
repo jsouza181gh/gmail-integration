@@ -6,7 +6,7 @@ import type { AccountInfo } from '../src/api/schemas'
 import { server } from './server'
 import { json, noContent, renderApp, signedIn } from './render'
 
-const info: AccountInfo = { email: 'ana@example.com', status: 'connected', can_delete: true, backup_copies: 7 }
+const info: AccountInfo = { email: 'ana@example.com', name: 'Ana', status: 'connected', can_delete: true, backup_copies: 7 }
 
 function load(account: AccountInfo = info) {
   signedIn([])
@@ -92,4 +92,43 @@ test('admin_sees_why_it_cannot_delete', async () => {
   renderApp('/conta')
   expect(await screen.findByText(/conta de administração/)).toBeInTheDocument()
   expect(screen.queryByRole('button', { name: 'Excluir minha conta' })).not.toBeInTheDocument()
+})
+
+test('account_name_saves_and_refreshes_me', async () => {
+  let name = 'Ana'
+  let meReads = 0
+  const sent: unknown[] = []
+  signedIn([])
+  server.use(
+    http.get('/api/auth/me', () => {
+      meReads += 1
+      return json({ username: 'ana', display_name: name })
+    }),
+    http.get('/api/account', () => json({ ...info, name })),
+    http.put('/api/account/name', async ({ request }) => {
+      const body = (await request.json()) as { name: string }
+      sent.push(body)
+      name = body.name
+      return noContent()
+    }),
+  )
+  renderApp('/conta')
+  const field = await screen.findByLabelText('Como te chamar')
+  expect(field).toHaveValue('Ana')
+  await userEvent.clear(field)
+  await userEvent.type(field, 'Aninha')
+  const before = meReads
+  await userEvent.click(screen.getByRole('button', { name: 'Salvar' }))
+  expect(await screen.findByText('Nome salvo.')).toBeInTheDocument()
+  expect(sent).toEqual([{ name: 'Aninha' }])
+  await waitFor(() => expect(meReads).toBeGreaterThan(before))
+  expect(field).toHaveValue('Aninha')
+})
+
+test('account_name_error_is_shown', async () => {
+  load()
+  server.use(http.put('/api/account/name', () => json({ detail: 'Use até 40 letras.' }, 422)))
+  renderApp('/conta')
+  await userEvent.click(await screen.findByRole('button', { name: 'Salvar' }))
+  expect(await screen.findByRole('alert')).toHaveTextContent('Use até 40 letras.')
 })

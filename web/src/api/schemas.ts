@@ -347,6 +347,7 @@ export const OnboardingState = z.object({
   email: strN,
   has_password: z.boolean(),
   totp_confirmed: z.boolean(),
+  suggested_name: strN.default(null),
 })
 export type OnboardingState = z.infer<typeof OnboardingState>
 
@@ -511,6 +512,7 @@ export type AdminInvite = z.infer<typeof AdminInvite>
 export const InviteCreated = z.object({ link: str })
 export const AccountInfo = z.object({
   email: str,
+  name: strN.default(null),
   status: str,
   can_delete: z.boolean(),
   backup_copies: int,

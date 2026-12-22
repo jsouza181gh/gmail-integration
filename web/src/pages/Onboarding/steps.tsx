@@ -5,6 +5,7 @@ import type { ComponentType } from 'react'
 import type { OnboardingState } from '../../api/schemas'
 import { GmailStep } from './GmailStep'
 import { LlmKeyForm } from './LlmKey'
+import { NameStep } from './NameStep'
 import { PasswordStep } from './PasswordStep'
 import { FinishStep } from './Pronto'
 import { TotpStep } from './TotpStep'
@@ -23,6 +24,7 @@ export interface StepInfo {
 
 export const STEP_PAGES: Record<string, StepInfo> = {
   gmail: { label: 'Gmail', Page: GmailStep },
+  name: { label: 'Seu nome', Page: NameStep },
   totp: { label: 'Proteção da conta', Page: TotpStep },
   password_optional: { label: 'Senha (opcional)', Page: PasswordStep },
   llm_key: { label: 'Chave do Gemini', Page: ({ onAdvance }) => <LlmKeyForm onContinue={onAdvance} /> },
