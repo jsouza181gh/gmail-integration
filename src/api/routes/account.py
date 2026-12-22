@@ -11,7 +11,7 @@ from src.accounts.exit import (
 )
 from src.accounts.name import clean_name
 from src.api.deps import ApiDeps, get_deps, request_ip, require_user
-from src.api.display_name import gmail_name
+from src.api.display_name import gmail_name, login_name
 from src.api.session_cookies import clear_session
 from src.db.models import GmailAccount, User
 from src.db.scope import current_account, system_scope
@@ -66,7 +66,9 @@ def info(request: Request, user_id: int = Depends(require_user)) -> AccountInfo:
     found = _info(deps, user_id)
     if found.name is not None:
         return found
-    return found.model_copy(update={"name": gmail_name(deps, user_id)})
+    with deps.sf() as s:
+        username = s.get_one(User, user_id).username
+    return found.model_copy(update={"name": gmail_name(deps, user_id) or login_name(username)})
 
 
 @router.put("/name", status_code=204)
