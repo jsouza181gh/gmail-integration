@@ -123,7 +123,7 @@ function InvitesCard() {
       {invitesPg.slice.map((i) => (
         <div key={i.id} className="spread t-small">
           <span className="row" style={{ minWidth: 0 }}>
-            <span style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>{i.email}</span>
+            <span style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{i.email}</span>
             <Badge tone={INVITE_STATE[i.state].tone}>{INVITE_STATE[i.state].label}</Badge>
           </span>
           {i.state === 'pending' ? (
@@ -185,7 +185,7 @@ function AccountsCard() {
       </p>
       {accounts.isError ? <Empty text="Não foi possível carregar as contas." /> : null}
       {accounts.data ? (
-        <div className="tablebox">
+        <div className="tablebox fields-box">
           <table className="table">
             <thead>
               <tr>

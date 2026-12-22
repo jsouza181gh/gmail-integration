@@ -78,7 +78,7 @@ export function Regras() {
       {rules.isError ? <Empty text="Não foi possível carregar as regras." /> : null}
 
       {rules.data && rules.data.length > 0 ? (
-        <div className="tablebox">
+        <div className="tablebox fields-box fields-box--rules">
           <table className="table">
             <thead>
               <tr>
@@ -97,7 +97,7 @@ export function Regras() {
                 return (
                   <tr key={r.id}>
                     <td>{r.name}</td>
-                    <td className="ia-muted" data-label="Condição">{condition(r)}</td>
+                    <td className="ia-muted fields-box__wide" data-label="Condição">{condition(r)}</td>
                     <td data-label="Ação">
                       <Badge tone={info.danger ? 'danger' : 'neutral'}>{info.label}</Badge>
                     </td>

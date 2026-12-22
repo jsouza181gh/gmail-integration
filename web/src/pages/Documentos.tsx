@@ -176,9 +176,9 @@ export default function Documentos() {
                       </span>
                     ) : null}
                   </span>
-                  <span className="row" style={{ gap: 6 }}>
+                  <span className="doc-row__actions">
                     {d.barcode ? (
-                      <button type="button" className="ia-btn ia-btn--ghost ia-btn--sm" onClick={() => void copy(d.barcode ?? '')}>
+                      <button type="button" className="ia-btn ia-btn--ghost ia-btn--sm doc-copy" onClick={() => void copy(d.barcode ?? '')}>
                         Copiar código
                       </button>
                     ) : null}

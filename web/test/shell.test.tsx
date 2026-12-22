@@ -76,6 +76,13 @@ test('more_sheet_lists_system_pages_on_mobile_nav', async () => {
   expect(await within(sheet).findByText('pausado')).toBeInTheDocument()
 })
 
+test.each(['/configuracoes', '/admin'])('more_tab_is_current_on_%s', async (path) => {
+  signedIn([])
+  renderApp(path)
+  const bottom = (await screen.findAllByRole('navigation', { name: 'Principal' }))[1]!
+  expect(within(bottom).getByRole('button', { name: /Mais/ })).toHaveAttribute('aria-current', 'page')
+})
+
 function backfillPaused() {
   return {
     progress: {

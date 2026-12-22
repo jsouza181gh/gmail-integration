@@ -1,5 +1,5 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useState } from 'react'
+import { Fragment, useState } from 'react'
 import { useSearchParams } from 'react-router'
 import * as api from '../api/endpoints'
 import { ApiError } from '../api/errors'
@@ -24,6 +24,20 @@ import { Pagination } from '../ui/Pagination'
 
 const plural = (n: number, one: string, many: string): string => `${formatInt(n)} ${n === 1 ? one : many}`
 const failure = (err: unknown, fallback: string): string => (err instanceof ApiError ? err.detail : fallback)
+
+/** Job names may break after each "_" and nowhere else. */
+function JobKind({ kind }: { kind: string }) {
+  return (
+    <span>
+      {kind.split('_').map((part, i) => (
+        <Fragment key={i}>
+          {i > 0 ? <>_<wbr /></> : null}
+          {part}
+        </Fragment>
+      ))}
+    </span>
+  )
+}
 
 interface Day {
   day: string
@@ -128,7 +142,7 @@ export default function Execucoes() {
         <section className="split__list ia-card" style={{ display: 'grid', gap: 12 }} aria-label="Fila">
           <h2 className="h-heading">Fila</h2>
           <div className="tablebox">
-            <table className="table">
+            <table className="table queue-table">
               <thead>
                 <tr>
                   <th>Tipo</th>
@@ -143,7 +157,7 @@ export default function Execucoes() {
                   .sort(([a], [b]) => a.localeCompare(b))
                   .map(([kind, c]) => (
                     <tr key={kind}>
-                      <td>{kind}</td>
+                      <td><JobKind kind={kind} /></td>
                       <td className="ia-num" data-label="Na fila">{c.queued}</td>
                       <td className="ia-num" data-label="Rodando">{c.running}</td>
                       <td className="ia-num" data-label="Feitos">{c.done}</td>
