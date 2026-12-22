@@ -23,7 +23,7 @@ export function Greeting({ now }: { now: Date }) {
   })
   const title = headline(now, me.data?.display_name ?? answer.data?.name ?? null)
   const text = answer.data?.text ?? ''
-  const typed = useTypewriter(text, true, TYPING_S)
+  const typed = useTypewriter(text, true, { seconds: TYPING_S, ignoreReducedMotion: true })
   return (
     <header className="greet">
       <div className="greet__bar">

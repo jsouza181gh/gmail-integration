@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from 'react'
 
 const MIN_CPS = 60 // characters per second when little is left to show
 const CATCH_UP_S = 0.25
+const MAX_FRAME_MS = 100 // a frozen screen counts as this much, so it never swallows the typing
 
 function reducedMotion(): boolean {
   return typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -27,9 +28,15 @@ const cancelFrame: (id: number) => void =
 /** The part of `target` shown so far. `animate` false (or reduced motion) shows
  * it whole. A target that is not a continuation (the text started over) keeps
  * only what both share and writes the rest anew. With `seconds`, a text that
- * arrived whole is written at a steady pace over that time. */
-export function useTypewriter(target: string, animate: boolean, seconds?: number): string {
-  const still = !animate || reducedMotion()
+ * arrived whole is written at a steady pace over that time. With
+ * `ignoreReducedMotion` it is written even so: letters show up in place, nothing
+ * slides. */
+export function useTypewriter(
+  target: string,
+  animate: boolean,
+  { seconds, ignoreReducedMotion = false }: { seconds?: number; ignoreReducedMotion?: boolean } = {},
+): string {
+  const still = !animate || (!ignoreReducedMotion && reducedMotion())
   const [count, setCount] = useState(0)
   const shown = useRef(0)
   const previous = useRef(target)
@@ -43,7 +50,7 @@ export function useTypewriter(target: string, animate: boolean, seconds?: number
     let id = nextFrame(function step(now: number) {
       const backlog = target.length - shown.current
       const pace = seconds ? target.length / seconds : Math.max(MIN_CPS, backlog / CATCH_UP_S)
-      owed += (pace * (now - last)) / 1000
+      owed += (pace * Math.min(now - last, MAX_FRAME_MS)) / 1000
       const add = Math.max(0, Math.floor(owed))
       owed -= add
       last = now
