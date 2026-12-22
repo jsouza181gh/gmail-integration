@@ -73,6 +73,9 @@ class _Settings(_Group):
     def filters(self) -> _Group:
         return _Group(self.svc, "settings.filters")
 
+    def sendAs(self) -> _Group:
+        return _Group(self.svc, "settings.sendAs")
+
 
 class _Messages(_Group):
     def attachments(self) -> _Group:

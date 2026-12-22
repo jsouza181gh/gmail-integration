@@ -11,11 +11,10 @@ from fastapi import APIRouter, Depends, Request
 from fastapi.responses import StreamingResponse
 
 from src.api.deps import ApiDeps, get_deps, require_user
+from src.api.display_name import gmail_name
 from src.api.greeting import (
     GreetingFacts,
-    first_name,
     period_of,
-    primary_display_name,
 )
 from src.api.relevant import board
 from src.db.attention import local_day
@@ -34,22 +33,13 @@ def _frame(event: str, text: str) -> str:
     return f"event: {event}\ndata: {GreetingOut(text=text).model_dump_json()}\n\n"
 
 
-def _display_name(deps: ApiDeps, account_id: int) -> str | None:
-    if deps.clients is None:
-        return None
-    service = deps.clients.service_for(account_id)
-    return primary_display_name(service.users().settings().sendAs().list(userId="me").execute())
-
-
-def _facts(deps: ApiDeps, user_id: int, account_id: int) -> GreetingFacts:
+def _facts(deps: ApiDeps, user_id: int) -> GreetingFacts:
     now = deps.clock()
     with deps.sf() as s:
-        user = s.get_one(User, user_id)
-        username = user.username
+        name = s.get_one(User, user_id).display_name
         blocks = board(s, local_day(now), limit=1)
-    display = deps.greeter.name(account_id, lambda: _display_name(deps, account_id))
     return GreetingFacts(
-        name=first_name(display, username),
+        name=name or gmail_name(deps, user_id),
         relevant=blocks.deadlines.total + blocks.unseen.total,
         due_soon=blocks.deadlines.total,
         pending=len(deps.approvals.pending()),
@@ -62,7 +52,7 @@ def _facts(deps: ApiDeps, user_id: int, account_id: int) -> GreetingFacts:
 async def greeting(request: Request, user_id: int = Depends(require_user)) -> StreamingResponse:
     deps = get_deps(request)
     account = current_account()
-    facts = await asyncio.to_thread(_facts, deps, user_id, account)
+    facts = await asyncio.to_thread(_facts, deps, user_id)
 
     async def frames() -> AsyncIterator[str]:
         kept = deps.greeter.known(account, facts)

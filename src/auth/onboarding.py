@@ -7,7 +7,7 @@ The whole order lives here, so no step can be left without a way forward:
 `next_step`/`finish_step` from its own step.
 
 Steps: `gmail` (done by the Google consent itself, so signup starts at
-`totp`), `totp` (secret, first code, recovery codes shown),
+`name`), `name` (how to call the user), `totp` (secret, first code, recovery codes shown),
 `password_optional`, `llm_key` (the user's Gemini key, src/api/routes/llm_key.py),
 `finish` (what happens now + optional backfill, src/accounts/finish.py), `done`.
 """
@@ -29,8 +29,10 @@ from src.auth.enroll import (
 from src.db.models import RecoveryCode, User
 from src.llm.types import Schema
 
-ONBOARDING_STEPS: list[str] = ["gmail", "totp", "password_optional", "llm_key", "finish", "done"]
-FIRST_STEP_AFTER_SIGNUP = "totp"  # the Google consent connected the Gmail already
+ONBOARDING_STEPS: list[str] = [
+    "gmail", "name", "totp", "password_optional", "llm_key", "finish", "done",
+]
+FIRST_STEP_AFTER_SIGNUP = "name"  # the Google consent connected the Gmail already
 
 
 class OnboardingError(ValueError):
@@ -48,6 +50,7 @@ class OnboardingState(Schema):
     email: str | None
     has_password: bool
     totp_confirmed: bool
+    suggested_name: str | None = None  # filled by the route on the `name` step
 
 
 def is_complete(step: str | None) -> bool:
@@ -119,6 +122,15 @@ class Onboarding:
                 user.onboarding_step = "totp"
                 return True
             return False
+
+    def set_name(self, user_id: int, name: str | None) -> str:
+        """None: call the user by the name on their Gmail."""
+        with self.sf.begin() as s:
+            user = self._user(s, user_id)
+            self._need(user, "name")
+            user.display_name = name
+            user.onboarding_step = next_step("name")
+            return user.onboarding_step
 
     def start_totp(self, user_id: int) -> str:
         """A fresh secret (replacing a pending one) and its otpauth URI."""

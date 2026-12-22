@@ -9,7 +9,9 @@ import qrcode
 import qrcode.image.svg
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 
+from src.accounts.name import clean_name
 from src.api.deps import get_deps, onboarding_user, request_ip
+from src.api.display_name import gmail_name
 from src.api.session_cookies import clear_onboarding, set_session
 from src.auth.onboarding import OnboardingError, OnboardingState, WrongCode, is_complete
 from src.llm.types import Schema
@@ -19,6 +21,10 @@ router = APIRouter(prefix="/api/onboarding", tags=["onboarding"])
 
 class CodeIn(Schema):
     code: str
+
+
+class NameIn(Schema):
+    name: str
 
 
 class PasswordIn(Schema):
@@ -47,10 +53,24 @@ def _qr_svg(uri: str) -> bytes:
 
 @router.get("/state")
 def state(request: Request, user_id: int = Depends(onboarding_user)) -> OnboardingState:
+    deps = get_deps(request)
     try:
-        return get_deps(request).onboarding.state(user_id)
+        found = deps.onboarding.state(user_id)
     except OnboardingError as exc:
         raise _failure(exc) from exc
+    if found.step != "name":
+        return found
+    return found.model_copy(update={"suggested_name": gmail_name(deps, user_id)})
+
+
+@router.post("/name", status_code=204)
+def name(body: NameIn, request: Request, user_id: int = Depends(onboarding_user)) -> None:
+    try:
+        get_deps(request).onboarding.set_name(user_id, clean_name(body.name))
+    except OnboardingError as exc:
+        raise _failure(exc) from exc
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from exc
 
 
 @router.post("/totp/start")

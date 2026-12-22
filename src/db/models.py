@@ -536,6 +536,8 @@ class User(Base):
     role: Mapped[str] = mapped_column(String(16), nullable=False, default="member",
                                       server_default="member")
     google_sub: Mapped[str | None] = mapped_column(Text, unique=True)
+    # How to greet the user; None: the first name on their Gmail
+    display_name: Mapped[str | None] = mapped_column(String(40))
     # None: onboarding finished long ago (the pre-invite users); see src.auth.onboarding
     onboarding_step: Mapped[str | None] = mapped_column(String(16))
     password_hash: Mapped[str | None] = mapped_column(Text)  # optional: Google is the alternative

@@ -1,4 +1,4 @@
-"""/api/account: leave the service (disconnect Gmail, or delete everything)."""
+"""/api/account: how to call the user, and leaving (disconnect Gmail, or delete everything)."""
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from sqlalchemy import select
 
@@ -9,7 +9,9 @@ from src.accounts.exit import (
     delete_account,
     disconnect,
 )
+from src.accounts.name import clean_name
 from src.api.deps import ApiDeps, get_deps, request_ip, require_user
+from src.api.display_name import gmail_name
 from src.api.session_cookies import clear_session
 from src.db.models import GmailAccount, User
 from src.db.scope import current_account, system_scope
@@ -24,6 +26,11 @@ class AccountInfo(Schema):
     status: str
     can_delete: bool  # the admin account cannot be deleted through the panel
     backup_copies: int  # database dumps kept by the deploy
+    name: str | None  # how the panel calls the user
+
+
+class NameIn(Schema):
+    name: str
 
 
 class DeleteIn(Schema):
@@ -49,12 +56,27 @@ def _info(deps: ApiDeps, user_id: int) -> AccountInfo:
             status=account.status,
             can_delete=user.role != "admin",
             backup_copies=BACKUP_COPIES_KEPT,
+            name=user.display_name,
         )
 
 
 @router.get("")
 def info(request: Request, user_id: int = Depends(require_user)) -> AccountInfo:
-    return _info(get_deps(request), user_id)
+    deps = get_deps(request)
+    found = _info(deps, user_id)
+    if found.name is not None:
+        return found
+    return found.model_copy(update={"name": gmail_name(deps, user_id)})
+
+
+@router.put("/name", status_code=204)
+def set_name(body: NameIn, request: Request, user_id: int = Depends(require_user)) -> None:
+    try:
+        name = clean_name(body.name)
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from exc
+    with get_deps(request).sf.begin() as s:
+        s.get_one(User, user_id).display_name = name
 
 
 @router.post("/disconnect", status_code=204)
