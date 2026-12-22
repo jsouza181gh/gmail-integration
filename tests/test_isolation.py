@@ -126,7 +126,7 @@ def test_lists_show_only_own_data(world: tuple[Api, Ids], path: str) -> None:
     assert SECRET not in r.text
 
 
-@pytest.mark.parametrize("path", ["/api/emails", "/api/emails/relevant", "/api/documents", "/api/runs",
+@pytest.mark.parametrize("path", ["/api/emails", "/api/documents", "/api/runs",
                                   "/api/agent/audit", "/api/security/events"])
 def test_page_totals_count_only_own_rows(world: tuple[Api, Ids], path: str) -> None:
     api, _ = world
@@ -136,12 +136,21 @@ def test_page_totals_count_only_own_rows(world: tuple[Api, Ids], path: str) -> N
     assert page["total"] == own
 
 
+def test_relevant_blocks_count_only_own_rows(world: tuple[Api, Ids]) -> None:
+    api, _ = world
+    board = api.client.get("/api/emails/relevant").json()
+    assert [board[b]["total"] for b in ("deadlines", "unseen", "later")] == [0, 0, 0]
+
+
 def _details(api: Api, ids: Ids) -> list[tuple[str, str, dict[str, object] | None]]:
     # a genuinely signed link for account 2's attachment: the token is not the guard here
     token = issue_download(ids.attachment, SETTINGS, api.clock())
     return [
         ("GET", "/api/emails/x1", None),
         ("POST", "/api/emails/x1/reclassify", {"category": "Compras"}),
+        ("POST", "/api/emails/x1/seen", None),
+        ("POST", "/api/emails/x1/done", None),
+        ("POST", "/api/emails/x1/snooze", {"until": "2026-11-21"}),
         ("GET", f"/api/documents/{ids.attachment}/download?t={token}", None),
         ("POST", f"/api/documents/{ids.attachment}/link", None),
         ("POST", "/api/actions/approve", {"ids": [ids.action]}),

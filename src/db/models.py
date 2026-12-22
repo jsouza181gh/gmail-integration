@@ -82,6 +82,10 @@ class Email(AccountOwned, Base):
     # (spam, trash, old mail) and kept out of the panel's lists
     source: Mapped[str] = mapped_column(String(16), nullable=False, default="inbox",
                                         server_default="inbox")
+    # what still asks for attention in Relevantes (see src.api.relevant)
+    seen_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    done_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    snoozed_until: Mapped[calendar_date | None] = mapped_column(Date)
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),
         nullable=False,

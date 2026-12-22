@@ -156,6 +156,7 @@ def create_app(
             oauth,
             onboarding,
             ops,
+            relevant,
             security,
             settings,
         )
@@ -165,7 +166,7 @@ def create_app(
         register_entry_callbacks()
         app.state.deps = api
         app.add_middleware(AccountScopeMiddleware, resolve=account_resolver(api))
-        for module in (auth, entry, onboarding, admin_invites, admin, settings, account, mail,
+        for module in (auth, entry, onboarding, admin_invites, admin, settings, account, relevant, mail,
                        actions, documents, ops, security, agent, chat, gmail, oauth, home):
             app.include_router(module.router)
         from src.api.routes import llm_key

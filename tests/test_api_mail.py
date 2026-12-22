@@ -80,24 +80,6 @@ def test_list_filters_and_offset_page(api: Api) -> None:
     assert {e["id"] for e in c.get("/api/emails", params={"relevant": "true"}).json()["items"]} == {"e0", "e2", "e3"}
 
 
-def test_relevant_ordered_by_deadline(api: Api) -> None:
-    page = api.client.get("/api/emails/relevant").json()
-    items = page["items"]
-    assert [e["id"] for e in items] == ["e0", "e3", "e2"]
-    assert items[0]["due_soon"] is True and items[1]["due_soon"] is False
-    assert (page["total"], page["all"], page["due_soon"]) == (3, 3, 1)
-
-
-def test_relevant_filters_and_pages(api: Api) -> None:
-    c = api.client
-    dl = c.get("/api/emails/relevant", params={"filter": "deadline"}).json()
-    assert [e["id"] for e in dl["items"]] == ["e0", "e3"] and dl["total"] == 2 and dl["all"] == 3
-    assert c.get("/api/emails/relevant", params={"filter": "document"}).json()["total"] == 0
-    one = c.get("/api/emails/relevant", params={"limit": 1, "offset": 1}).json()
-    assert [e["id"] for e in one["items"]] == ["e3"] and one["total"] == 3
-    assert c.get("/api/emails/relevant", params={"filter": "x"}).status_code == 422
-
-
 def test_detail_with_attachments_actions_runs(api: Api) -> None:
     d = api.client.get("/api/emails/e1").json()
     assert d["item"]["id"] == "e1" and d["body"] == "corpo 1" and d["reason"] == "motivo 1"
@@ -202,4 +184,4 @@ def test_categories(api: Api) -> None:
 def test_mail_list_hides_chat_rows(api: Api) -> None:
     c = api.client
     assert "sp1" not in {e["id"] for e in c.get("/api/emails", params={"limit": 50}).json()["items"]}
-    assert "sp1" not in {e["id"] for e in c.get("/api/emails/relevant").json()["items"]}
+    assert "sp1" not in {e["id"] for e in c.get("/api/emails/relevant").json()["deadlines"]["items"]}

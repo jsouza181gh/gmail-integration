@@ -10,15 +10,15 @@ from collections.abc import AsyncIterator
 from fastapi import APIRouter, Depends, Request
 from fastapi.responses import StreamingResponse
 
-from src.api import queries
 from src.api.deps import ApiDeps, get_deps, require_user
 from src.api.greeting import (
-    LOCAL_TZ,
     GreetingFacts,
     first_name,
     period_of,
     primary_display_name,
 )
+from src.api.relevant import board
+from src.db.attention import local_day
 from src.db.models import User
 from src.db.scope import current_account
 from src.llm.types import Schema
@@ -46,15 +46,15 @@ def _facts(deps: ApiDeps, user_id: int, account_id: int) -> GreetingFacts:
     with deps.sf() as s:
         user = s.get_one(User, user_id)
         username = user.username
-        page = queries.relevant(s, now.date(), limit=1)
+        blocks = board(s, local_day(now), limit=1)
     display = deps.greeter.name(account_id, lambda: _display_name(deps, account_id))
     return GreetingFacts(
         name=first_name(display, username),
-        relevant=page.all,
-        due_soon=page.due_soon,
+        relevant=blocks.deadlines.total + blocks.unseen.total,
+        due_soon=blocks.deadlines.total,
         pending=len(deps.approvals.pending()),
         period=period_of(now),
-        day=now.astimezone(LOCAL_TZ).date(),
+        day=local_day(now),
     )
 
 

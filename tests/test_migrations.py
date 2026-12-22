@@ -1,3 +1,4 @@
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import pytest
@@ -24,7 +25,7 @@ TABLES = {
 }
 EMAIL_COLUMNS = {
     "received_at", "is_relevant", "deadline", "has_document", "ephemeral", "category_set_id",
-    "body", "indexed_at", "index_error", "source",
+    "body", "indexed_at", "index_error", "source", "seen_at", "done_at", "snoozed_until",
 }
 
 
@@ -228,3 +229,23 @@ def test_migration_0027_send_cards_and_prompt_v4(
     with create_engine(url).connect() as c:
         prompts = c.execute(text("select chat_prompt from agent_configs where active")).scalars().all()
     assert prompts and all(p == CHAT_PROMPT_V3 for p in prompts)
+
+
+def test_migration_0028_marks_old_mail_seen(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    cfg, url = _upgraded(tmp_path, monkeypatch, "0027")
+    now = datetime.now(UTC)
+    with create_engine(url).begin() as c:
+        c.execute(text("insert into gmail_accounts (id, email_address, status) "
+                       "select 1, 'a@example.com', 'connected' "
+                       "where not exists (select 1 from gmail_accounts where id = 1)"))
+        for id, days in (("old", 8), ("recent", 6)):
+            c.execute(text("insert into emails (gmail_account_id, id, attempts, received_at) "
+                           "values (1, :id, 0, :at)"),
+                      {"id": id, "at": (now - timedelta(days=days)).strftime("%Y-%m-%d %H:%M:%S.%f")})
+    command.upgrade(cfg, "0028")
+    with create_engine(url).connect() as c:
+        seen = {r.id: r.seen_at for r in c.execute(text("select id, seen_at from emails"))}
+    assert seen["old"] is not None and seen["recent"] is None
+    command.downgrade(cfg, "0027")
+    columns = {c["name"] for c in inspect(create_engine(url)).get_columns("emails")}
+    assert not {"seen_at", "done_at", "snoozed_until"} & columns

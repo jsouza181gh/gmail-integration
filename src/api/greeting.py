@@ -10,14 +10,13 @@ import threading
 from collections.abc import Callable
 from datetime import date, datetime
 from typing import Literal
-from zoneinfo import ZoneInfo
 
 from pydantic import BaseModel
 
+from src.db.attention import LOCAL_TZ
 from src.llm.types import ChatMessage, OnText, Prompt, Schema, TextGenerator
 from src.utils.console import log
 
-LOCAL_TZ = ZoneInfo("America/Sao_Paulo")
 GREETING_MAX = 280
 CACHE_MAX = 512
 
