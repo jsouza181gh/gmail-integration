@@ -29,7 +29,7 @@ export function Greeting({ now }: { now: Date }) {
       <div className="greet__bar">
         <CrivoMark size={30} />
         <Link to="/caixa?buscar=1" className="greet__search" aria-label="Buscar na caixa">
-          <Icon name="search" />
+          <Icon name="search" size={20} />
         </Link>
       </div>
       <div>

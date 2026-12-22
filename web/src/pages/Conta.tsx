@@ -42,7 +42,7 @@ function NameCard({ name }: { name: string | null }) {
         Como te chamar
       </h2>
       <div className="row">
-        <label className="ia-input" style={{ flex: '1 1 0', minWidth: 0 }}>
+        <label className="ia-input" style={{ flex: '1 1 0', minWidth: 0, height: 32 }}>
           <input
             type="text"
             autoComplete="given-name"
@@ -52,7 +52,7 @@ function NameCard({ name }: { name: string | null }) {
             onChange={(e) => setDraft(e.target.value)}
           />
         </label>
-        <button type="submit" className="ia-btn" disabled={save.isPending}>
+        <button type="submit" className="ia-btn ia-btn--sm" disabled={save.isPending}>
           Salvar
         </button>
       </div>
