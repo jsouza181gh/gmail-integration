@@ -26,12 +26,12 @@ export function Greeting({ now }: { now: Date }) {
   const typed = useTypewriter(text, true, { seconds: TYPING_S, ignoreReducedMotion: true })
   return (
     <header className="greet">
-      <div className="greet__bar">
+      <Link to="/caixa?buscar=1" className="greet__bar" aria-label="Buscar na caixa">
         <CrivoMark size={30} />
-        <Link to="/caixa?buscar=1" className="greet__search" aria-label="Buscar na caixa">
+        <span className="greet__search">
           <Icon name="search" size={20} />
-        </Link>
-      </div>
+        </span>
+      </Link>
       <div>
         <div className="greet__top">
           <h1 className={`greet__title greet__title--${headlineSize(title)}`}>{title}</h1>

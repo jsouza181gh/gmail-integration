@@ -330,4 +330,6 @@ test('phone_bar_leads_to_the_inbox_search', async () => {
   greetWith(null)()
   renderApp('/')
   expect(await screen.findByRole('link', { name: 'Buscar na caixa' })).toHaveAttribute('href', '/caixa?buscar=1')
+  // the whole bar opens the search, not only the magnifier
+  expect(document.querySelector('.greet__bar')?.closest('a')).toBe(screen.getByRole('link', { name: 'Buscar na caixa' }))
 })
