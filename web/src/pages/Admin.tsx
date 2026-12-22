@@ -185,7 +185,7 @@ function AccountsCard() {
       </p>
       {accounts.isError ? <Empty text="Não foi possível carregar as contas." /> : null}
       {accounts.data ? (
-        <div className="tablebox">
+        <div className="tablebox accounts-box">
           <table className="table">
             <thead>
               <tr>

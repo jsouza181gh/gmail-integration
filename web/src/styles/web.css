@@ -348,6 +348,27 @@ button.ia-bottomnav__item { border: 0; background: none; cursor: pointer; }
   .table tr:hover td { background: none; }
 }
 
+/* Accounts (Admin): seven columns need ~900px. With less room (tablet, small
+   laptop) each account is a block with its fields in two columns. */
+.accounts-box { container-type: inline-size; }
+.accounts-box .ia-btn { white-space: nowrap; }
+@container (min-width: 900px) and (max-width: 1039px) {
+  .accounts-box .table :is(th, td):not(:first-child) { padding-left: 8px; }
+  .accounts-box .table :is(th, td):not(:last-child) { padding-right: 8px; }
+}
+@media (min-width: 640px) {
+  @container (max-width: 899px) {
+    .accounts-box thead { display: none; }
+    .accounts-box .table, .accounts-box tbody { display: block; }
+    .accounts-box tr { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 16px; align-items: center; padding: 14px 16px; border-top: 1px solid var(--line); }
+    .accounts-box tr:first-child { border-top: 0; }
+    .accounts-box .table td { display: flex; align-items: center; gap: 8px; min-width: 0; padding: 0; border: 0; }
+    .accounts-box .table td:first-child { grid-column: 1 / -1; font-weight: 500; }
+    .accounts-box td[data-label]::before { content: attr(data-label); flex: 0 0 72px; font-size: 13px; line-height: 18px; font-weight: 400; color: var(--ink-subtle); }
+    .accounts-box .table tr:hover td { background: none; }
+  }
+}
+
 /* Pagination (Figma: Pagination, Full/Compact): arrows + page buttons, centered. */
 .pager { display: flex; align-items: center; justify-content: center; gap: 4px; }
 .pager__page {
