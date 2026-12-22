@@ -37,7 +37,7 @@ def test_full_login_flow_sets_cookie_flags(api: Api) -> None:
     assert "HttpOnly" not in csrf and "Secure" in csrf and "Path=/" in csrf
     assert c.get("/api/auth/me").json() == {
         "username": "joao", "role": "admin", "email": "joao@example.com", "onboarding_step": None,
-        "onboarding_done": True, "theme_mode": "dark", "theme_accent": "#ff6b35",
+        "onboarding_done": True, "theme_mode": "dark", "theme_accent": "#ff6b35", "display_name": None,
     }
 
 

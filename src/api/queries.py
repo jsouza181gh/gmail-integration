@@ -4,9 +4,8 @@ Typed Pydantic outputs, built straight from SQL; nothing here writes.
 """
 from collections.abc import Sequence
 from datetime import date, datetime, timedelta
-from typing import Literal
 
-from sqlalchemy import Select, and_, func, or_, select
+from sqlalchemy import Select, func, or_, select
 from sqlalchemy.orm import Session
 
 from src.api.paging import count
@@ -34,19 +33,9 @@ class EmailListItem(Schema):
     due_soon: bool = False
 
 
-RelevantFilter = Literal["all", "deadline", "document"]
-
-
 class EmailPage(Schema):
     items: list[EmailListItem]
     total: int
-
-
-class RelevantPage(Schema):
-    items: list[EmailListItem]
-    total: int  # rows matching the filter
-    all: int  # every relevant e-mail, whatever the filter
-    due_soon: int
 
 
 class DocumentOut(Schema):
@@ -124,7 +113,7 @@ def _counts(s: Session, ids: Sequence[str]) -> tuple[dict[str, int], dict[str, i
     return pending, atts
 
 
-def _items(s: Session, rows: Sequence[Email], today: date) -> list[EmailListItem]:
+def email_items(s: Session, rows: Sequence[Email], today: date) -> list[EmailListItem]:
     pending, atts = _counts(s, [e.id for e in rows])
     return [
         EmailListItem(
@@ -158,27 +147,7 @@ def list_emails(
         stmt = stmt.where(or_(Email.subject.ilike(like), Email.sender.ilike(like), Email.snippet.ilike(like)))
     total = count(s, stmt)
     stmt = stmt.order_by(Email.received_at.desc().nulls_last(), Email.id).offset(offset).limit(limit)
-    return EmailPage(items=_items(s, list(s.scalars(stmt)), today), total=total)
-
-
-def relevant(s: Session, today: date, *, filter: RelevantFilter = "all", offset: int = 0,
-             limit: int = 10) -> RelevantPage:
-    base: Select[Email] = select(Email).where(Email.is_relevant.is_(True), Email.source == "inbox")
-    stmt = base
-    if filter == "deadline":
-        stmt = stmt.where(Email.deadline.is_not(None))
-    elif filter == "document":
-        stmt = stmt.where(Email.has_document.is_(True))
-    rows = list(s.scalars(
-        stmt.order_by(Email.deadline.asc().nulls_last(), Email.received_at.desc().nulls_last(), Email.id)
-        .offset(offset).limit(limit)
-    ))
-    return RelevantPage(
-        items=_items(s, rows, today),
-        total=count(s, stmt),
-        all=count(s, base),
-        due_soon=count(s, base.where(Email.deadline.is_not(None), Email.deadline <= today + DUE_SOON)),
-    )
+    return EmailPage(items=email_items(s, list(s.scalars(stmt)), today), total=total)
 
 
 def document_out(a: Attachment, email: Email | None = None) -> DocumentOut:
@@ -248,7 +217,7 @@ def email_detail(s: Session, email_id: str, today: date) -> EmailDetail | None:
     acts = [a for st in ("pending", "approved", "executed", "rejected", "failed")
             for a in actions(s, status=st, email_id=email_id)]
     return EmailDetail(
-        item=_items(s, [e], today)[0],
+        item=email_items(s, [e], today)[0],
         reason=e.reason,
         body=e.body,
         attachments=[document_out(a, e) for a in atts],

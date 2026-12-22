@@ -7,7 +7,7 @@ import { json, noContent, renderApp, signedIn } from './render'
 
 afterEach(() => vi.restoreAllMocks())
 
-const STEPS = ['gmail', 'totp', 'password_optional', 'llm_key', 'finish', 'done']
+const STEPS = ['gmail', 'name', 'totp', 'password_optional', 'llm_key', 'finish', 'done']
 const state = (step: string | null, extra: Record<string, unknown> = {}) => ({
   step,
   steps: STEPS,
@@ -15,6 +15,7 @@ const state = (step: string | null, extra: Record<string, unknown> = {}) => ({
   email: 'ana@example.com',
   has_password: false,
   totp_confirmed: false,
+  suggested_name: 'Ana',
   ...extra,
 })
 
@@ -41,7 +42,7 @@ test('totp_step_walks_install_scan_confirm_and_codes_then_advances', async () =>
   const user = userEvent.setup()
   renderApp('/onboarding')
 
-  expect(await screen.findByText('Etapa 2 de 5: Proteção da conta')).toBeInTheDocument()
+  expect(await screen.findByText('Etapa 3 de 6: Proteção da conta')).toBeInTheDocument()
   expect(screen.getByText(/Google Authenticator/)).toBeInTheDocument()
   expect(screen.getByText(/Microsoft Authenticator/)).toBeInTheDocument()
   expect(screen.getAllByRole('link', { name: 'Android' })).toHaveLength(2)
@@ -119,11 +120,11 @@ test('password_step_saves_then_the_gemini_key_comes_next', async () => {
   )
   const user = userEvent.setup()
   renderApp('/onboarding')
-  expect(await screen.findByText('Etapa 3 de 5: Senha (opcional)')).toBeInTheDocument()
+  expect(await screen.findByText('Etapa 4 de 6: Senha (opcional)')).toBeInTheDocument()
   expect(screen.getByRole('button', { name: 'Salvar senha' })).toBeDisabled()
   await user.type(screen.getByLabelText(/Senha \(mínimo 12 caracteres\)/), 'uma-senha-bem-longa')
   await user.click(screen.getByRole('button', { name: 'Salvar senha' }))
-  expect(await screen.findByText('Etapa 4 de 5: Chave do Gemini')).toBeInTheDocument()
+  expect(await screen.findByText('Etapa 5 de 6: Chave do Gemini')).toBeInTheDocument()
   expect(sent).toEqual([{ password: 'uma-senha-bem-longa' }])
 })
 
@@ -153,7 +154,7 @@ test('a_working_gemini_key_leads_to_the_finish_screen', async () => {
   )
   const user = userEvent.setup()
   renderApp('/onboarding')
-  expect(await screen.findByText('Etapa 4 de 5: Chave do Gemini')).toBeInTheDocument()
+  expect(await screen.findByText('Etapa 5 de 6: Chave do Gemini')).toBeInTheDocument()
   await user.type(screen.getByLabelText('Sua chave'), 'AIza-abc')
   await user.click(screen.getByRole('button', { name: 'Testar e salvar' }))
   await user.click(await screen.findByRole('button', { name: 'Continuar' }))
@@ -166,7 +167,7 @@ test('a_user_with_unfinished_onboarding_is_sent_there_from_the_panel', async () 
     http.get('/api/onboarding/state', () => json(state('totp'))),
   )
   renderApp('/caixa')
-  expect(await screen.findByText(/Etapa 2 de 5/)).toBeInTheDocument()
+  expect(await screen.findByText(/Etapa 3 de 6/)).toBeInTheDocument()
 })
 
 test('an_unknown_future_step_does_not_crash', async () => {
@@ -188,4 +189,50 @@ test('existing_users_without_the_new_fields_still_open_the_panel', async () => {
   signedIn([])
   renderApp('/')
   expect((await screen.findAllByRole('navigation', { name: 'Principal' })).length).toBeGreaterThan(0)
+})
+
+function nameStep() {
+  let current = state('name')
+  const sent: unknown[] = []
+  server.use(
+    http.get('/api/onboarding/state', () => json(current)),
+    http.post('/api/onboarding/name', async ({ request }) => {
+      sent.push(await request.json())
+      current = state('totp')
+      return noContent()
+    }),
+  )
+  return sent
+}
+
+test('name_step_is_prefilled_and_advances', async () => {
+  const sent = nameStep()
+  const user = userEvent.setup()
+  renderApp('/onboarding')
+  expect(await screen.findByText('Etapa 2 de 6: Seu nome')).toBeInTheDocument()
+  expect(screen.getByLabelText('Como devo te chamar?')).toHaveValue('Ana')
+  await user.click(screen.getByRole('button', { name: 'Continuar' }))
+  expect(await screen.findByText('Etapa 3 de 6: Proteção da conta')).toBeInTheDocument()
+  expect(sent).toEqual([{ name: 'Ana' }])
+})
+
+test('name_step_accepts_an_empty_field', async () => {
+  const sent = nameStep()
+  const user = userEvent.setup()
+  renderApp('/onboarding')
+  await user.clear(await screen.findByLabelText('Como devo te chamar?'))
+  await user.click(screen.getByRole('button', { name: 'Continuar' }))
+  await screen.findByText('Etapa 3 de 6: Proteção da conta')
+  expect(sent).toEqual([{ name: '' }])
+})
+
+test('name_step_shows_why_it_was_refused', async () => {
+  server.use(
+    http.get('/api/onboarding/state', () => json(state('name'))),
+    http.post('/api/onboarding/name', () => json({ detail: 'Use até 40 letras.' }, 422)),
+  )
+  const user = userEvent.setup()
+  renderApp('/onboarding')
+  await user.click(await screen.findByRole('button', { name: 'Continuar' }))
+  expect(await screen.findByRole('alert')).toHaveTextContent('Use até 40 letras.')
 })

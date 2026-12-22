@@ -30,7 +30,7 @@ def test_watch_body():
     assert kw["userId"] == "me"
     assert kw["body"] == {
         "topicName": TOPIC,
-        "labelIds": ["INBOX"],
+        "labelIds": ["INBOX", "UNREAD"],
         "labelFilterBehavior": "INCLUDE",
     }
 

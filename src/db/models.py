@@ -82,6 +82,10 @@ class Email(AccountOwned, Base):
     # (spam, trash, old mail) and kept out of the panel's lists
     source: Mapped[str] = mapped_column(String(16), nullable=False, default="inbox",
                                         server_default="inbox")
+    # what still asks for attention in Relevantes (see src.api.relevant)
+    seen_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    done_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    snoozed_until: Mapped[calendar_date | None] = mapped_column(Date)
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),
         nullable=False,
@@ -532,6 +536,8 @@ class User(Base):
     role: Mapped[str] = mapped_column(String(16), nullable=False, default="member",
                                       server_default="member")
     google_sub: Mapped[str | None] = mapped_column(Text, unique=True)
+    # How to greet the user; None: the first name on their Gmail
+    display_name: Mapped[str | None] = mapped_column(String(40))
     # None: onboarding finished long ago (the pre-invite users); see src.auth.onboarding
     onboarding_step: Mapped[str | None] = mapped_column(String(16))
     password_hash: Mapped[str | None] = mapped_column(Text)  # optional: Google is the alternative

@@ -3,6 +3,8 @@ import { useState } from 'react'
 import { useNavigate } from 'react-router'
 import * as api from '../api/endpoints'
 import { ApiError } from '../api/errors'
+import { qk } from '../api/hooks'
+import { NAME_MAX } from '../lib/greeting'
 import { Badge } from '../ui/Badge'
 import { Empty } from '../ui/Empty'
 import { Icon } from '../ui/Icon'
@@ -10,6 +12,59 @@ import { Page, PageHead } from '../ui/Page'
 import { useToast } from '../ui/Toast'
 
 type Confirm = 'password' | 'code'
+
+function NameCard({ name }: { name: string | null }) {
+  const toast = useToast()
+  const qc = useQueryClient()
+  const [draft, setDraft] = useState<string | null>(null) // null: not edited, shows what the server has
+  const value = draft ?? name ?? ''
+  const save = useMutation({
+    mutationFn: () => api.saveAccountName(value),
+    onSuccess: async () => {
+      toast.show('Nome salvo.')
+      await Promise.all([
+        qc.invalidateQueries({ queryKey: ['account'] }),
+        qc.invalidateQueries({ queryKey: qk.me }),
+      ])
+      setDraft(null)
+    },
+  })
+  return (
+    <form
+      className="ia-card"
+      style={{ display: 'grid', gap: 12 }}
+      onSubmit={(e) => {
+        e.preventDefault()
+        save.mutate()
+      }}
+    >
+      <h2 className="h-heading" id="call-me">
+        Como te chamar
+      </h2>
+      <div className="row">
+        <label className="ia-input" style={{ flex: '1 1 0', minWidth: 0, height: 32 }}>
+          <input
+            type="text"
+            autoComplete="given-name"
+            maxLength={NAME_MAX}
+            aria-labelledby="call-me"
+            value={value}
+            onChange={(e) => setDraft(e.target.value)}
+          />
+        </label>
+        <button type="submit" className="ia-btn ia-btn--sm" disabled={save.isPending}>
+          Salvar
+        </button>
+      </div>
+      {save.error ? (
+        <p className="warn-line" role="alert" style={{ margin: 0 }}>
+          <span className="ia-ico-warning"><Icon name="alert" /></span>
+          {save.error instanceof ApiError ? save.error.detail : 'Não foi possível salvar o nome.'}
+        </p>
+      ) : null}
+    </form>
+  )
+}
 
 export default function Conta() {
   const toast = useToast()
@@ -62,6 +117,8 @@ export default function Conta() {
       />
 
       <div style={{ display: 'grid', gap: 'var(--space-4)', maxWidth: 640 }}>
+        {info ? <NameCard name={info.name} /> : null}
+
         <section className="ia-card" style={{ display: 'grid', gap: 12 }} aria-label="Desconectar o Gmail">
           <h2 className="h-heading">Desconectar o Gmail</h2>
           <p className="t-body ia-muted" style={{ margin: 0 }}>

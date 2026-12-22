@@ -29,8 +29,17 @@ export type EmailListItem = z.infer<typeof EmailListItem>
 export const EmailPage = page(EmailListItem)
 export type EmailPage = z.infer<typeof EmailPage>
 
-export const RelevantPage = page(EmailListItem).extend({ all: int, due_soon: int })
-export type RelevantPage = z.infer<typeof RelevantPage>
+/** What still asks for attention, in blocks (src/api/relevant.py). */
+export const RelevantBoard = z.object({
+  deadlines: page(EmailListItem),
+  unseen: page(EmailListItem),
+  later: page(EmailListItem),
+})
+export type RelevantBoard = z.infer<typeof RelevantBoard>
+
+/** What the model says on the home screen, and the name it greets (src/api/greeting.py). */
+export const GreetingOut = z.object({ text: str, name: strN })
+export type GreetingOut = z.infer<typeof GreetingOut>
 
 export const DocumentOut = z.object({
   id: int,
@@ -314,6 +323,7 @@ export type GmailStatus = z.infer<typeof GmailStatus>
 // onboarding_done is true for users that predate the invites (no step stored).
 export const Me = z.object({
   username: str,
+  display_name: strN.default(null),
   role: str.default('member'),
   email: strN.default(null),
   onboarding_step: strN.default(null),
@@ -337,6 +347,7 @@ export const OnboardingState = z.object({
   email: strN,
   has_password: z.boolean(),
   totp_confirmed: z.boolean(),
+  suggested_name: strN.default(null),
 })
 export type OnboardingState = z.infer<typeof OnboardingState>
 
@@ -501,6 +512,7 @@ export type AdminInvite = z.infer<typeof AdminInvite>
 export const InviteCreated = z.object({ link: str })
 export const AccountInfo = z.object({
   email: str,
+  name: strN.default(null),
   status: str,
   can_delete: z.boolean(),
   backup_copies: int,

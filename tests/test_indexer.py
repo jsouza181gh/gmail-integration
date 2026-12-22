@@ -176,3 +176,13 @@ def test_backfill_enqueues_backfill_attachments(session_factory: sessionmaker[Se
     with session_factory() as s:
         kinds = sorted(s.scalars(select(Job.kind)))
     assert kinds == ["backfill_attachment", "backfill_attachment"]
+
+
+def test_new_mail_already_read_is_stored_as_seen(session_factory: sessionmaker[Session]) -> None:
+    msgs = {"a": {**full_message("a"), "labelIds": ["INBOX"]},
+            "b": {**full_message("b"), "labelIds": ["INBOX", "UNREAD"]}}
+    indexer, _ = make(session_factory, service(msgs), FakeEmbedder())
+    indexer.index(["a", "b"], None)
+    with session_factory() as s:
+        assert s.get_one(Email, email_key("a")).seen_at is not None
+        assert s.get_one(Email, email_key("b")).seen_at is None

@@ -21,10 +21,10 @@ NOW = datetime(2026, 11, 24, 12, 0, tzinfo=UTC)
 
 
 def test_steps_are_the_contract_and_extensible() -> None:
-    assert ONBOARDING_STEPS == ["gmail", "totp", "password_optional", "llm_key", "finish", "done"]
+    assert ONBOARDING_STEPS == ["gmail", "name", "totp", "password_optional", "llm_key", "finish", "done"]
     assert is_complete(None) and is_complete(ONBOARDING_STEPS[-1])
     assert not is_complete("totp") and not is_complete("password_optional")
-    assert needs_enrollment("gmail") and needs_enrollment("totp")
+    assert needs_enrollment("gmail") and needs_enrollment("name") and needs_enrollment("totp")
     assert not needs_enrollment("password_optional") and not needs_enrollment(None)
 
 
@@ -80,6 +80,19 @@ def test_restarting_totp_replaces_secret_and_codes(
         assert s.scalar(select(func.count()).select_from(RecoveryCode)) == 0
     with pytest.raises(OnboardingError):
         ob.confirm_totp(5, pyotp.TOTP(first).at(NOW))  # the old authenticator entry is dead
+
+
+@pytest.mark.parametrize("name", ["Ana", None])  # an empty name does not block the way
+def test_the_name_step_leads_to_the_second_factor(
+    ob: Onboarding, session_factory: sessionmaker[Session], name: str | None
+) -> None:
+    with pytest.raises(OnboardingError):
+        ob.set_name(5, name)  # already past it
+    with session_factory.begin() as s:
+        s.get_one(User, 5).onboarding_step = "name"
+    assert ob.set_name(5, name) == "totp"
+    with session_factory() as s:
+        assert s.get_one(User, 5).display_name == name
 
 
 def test_steps_are_enforced_in_order(ob: Onboarding) -> None:

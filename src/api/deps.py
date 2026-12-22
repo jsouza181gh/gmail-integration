@@ -98,7 +98,7 @@ class ApiDeps:
         self.llm_keys = llm_keys  # the account's Gemini keys (cached)
         self.key_validator = key_validator  # None = key works; text = what to tell the user
         self.clients = clients  # fase 2: one Gmail service per account
-        self.greeter = greeter  # the streamed greeting atop Relevantes
+        self.greeter = greeter  # the line under the greeting atop Relevantes
 
     @classmethod
     def build(

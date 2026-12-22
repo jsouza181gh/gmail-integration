@@ -107,6 +107,7 @@ class IndexStore:
                 email = Email(
                     id=sm.id, sender=sm.sender, subject=sm.subject, date=sm.date,
                     snippet=sm.snippet, received_at=sm.received_at, attempts=0,
+                    seen_at=None if sm.unread else _now(),
                 )
                 s.add(email)
             email.body = full.body

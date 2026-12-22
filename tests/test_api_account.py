@@ -40,7 +40,8 @@ def _api(sf: sessionmaker[Session]) -> Api:
 def test_info(session_factory: sessionmaker[Session]) -> None:
     api = _api(session_factory)
     body = api.client.get("/api/account").json()
-    assert body == {"email": EMAIL, "status": "connected", "can_delete": True, "backup_copies": 7}
+    assert body == {"email": EMAIL, "status": "connected", "can_delete": True, "backup_copies": 7,
+                    "name": "Joao"}
 
 
 def test_requires_login(session_factory: sessionmaker[Session]) -> None:

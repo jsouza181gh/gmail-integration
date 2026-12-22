@@ -1,5 +1,5 @@
 """/api/emails and /api/categories: inbox views, detail, reclassification."""
-from datetime import datetime
+from datetime import date
 from email.utils import parseaddr
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
@@ -11,6 +11,7 @@ from src.api import queries
 from src.api.email_frame import frame_document, frame_response
 from src.api.paging import PAGE_MAX, PAGE_SIZE
 from src.api.deps import get_deps, require_user
+from src.db.attention import local_day
 from src.db.models import Email, Feedback, KbEntry
 from src.db.store import Store
 from src.gmail.full import fetch_view
@@ -42,8 +43,8 @@ class TaxonomyOut(Schema):
     flags: list[FlagOut]
 
 
-def _today(request: Request) -> datetime:
-    return get_deps(request).clock()
+def _today(request: Request) -> date:
+    return local_day(get_deps(request).clock())
 
 
 @router.get("/emails")
@@ -58,25 +59,14 @@ def list_emails(
     with get_deps(request).sf() as s:
         return queries.list_emails(
             s, category=category, relevant=relevant, q=q, offset=offset, limit=limit,
-            today=_today(request).date(),
+            today=_today(request),
         )
-
-
-@router.get("/emails/relevant")
-def relevant(
-    request: Request,
-    filter: queries.RelevantFilter = "all",
-    offset: int = Query(0, ge=0),
-    limit: int = Query(PAGE_SIZE, ge=1, le=PAGE_MAX),
-) -> queries.RelevantPage:
-    with get_deps(request).sf() as s:
-        return queries.relevant(s, _today(request).date(), filter=filter, offset=offset, limit=limit)
 
 
 @router.get("/emails/{email_id}")
 def detail(email_id: str, request: Request) -> queries.EmailDetail:
     with get_deps(request).sf() as s:
-        d = queries.email_detail(s, email_id, _today(request).date())
+        d = queries.email_detail(s, email_id, _today(request))
     if d is None:
         raise HTTPException(404, "e-mail não encontrado")
     return d

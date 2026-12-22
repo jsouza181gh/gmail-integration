@@ -12,6 +12,7 @@ import type {
   KbEntry,
   Notification,
   Policy,
+  RelevantBoard,
   Rule,
   RunDetail,
   SecurityEvent,
@@ -302,4 +303,16 @@ export const taxonomy: Taxonomy = {
     { name: 'Compras', definition: 'pedidos e notas fiscais', color: null },
   ],
   flags: [{ name: 'relevante', definition: 'merece atenção' }],
+}
+
+/** GET /api/emails/relevant with these blocks, minus the e-mails already marked. */
+export function board(
+  blocks: Partial<Record<keyof RelevantBoard, EmailListItem[]>> = {},
+  gone: ReadonlySet<string> = new Set(),
+): RelevantBoard {
+  const section = (items: EmailListItem[] = []) => {
+    const left = items.filter((e) => !gone.has(e.id))
+    return { items: left, total: left.length }
+  }
+  return { deadlines: section(blocks.deadlines), unseen: section(blocks.unseen), later: section(blocks.later) }
 }

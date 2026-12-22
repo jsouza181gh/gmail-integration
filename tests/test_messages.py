@@ -36,3 +36,12 @@ def test_summary_flags_system_alerts() -> None:
     headers_asked = svc.calls[0][1]["metadataHeaders"]
     assert isinstance(headers_asked, list) and "X-Gmail-Integration" in headers_asked
     assert message_summary(svc_with(), "a").system is False
+
+
+def test_summary_reads_the_unread_label() -> None:
+    def summary(raw: dict[str, object]) -> bool:
+        return message_summary(FakeService(messages__get=lambda **kw: {"id": "a", **raw}), "a").unread
+
+    assert summary({"labelIds": ["INBOX", "UNREAD"]})
+    assert not summary({"labelIds": ["INBOX"]})
+    assert not summary({})  # Gmail leaves the field out when the message has no labels

@@ -26,8 +26,9 @@ const cancelFrame: (id: number) => void =
 
 /** The part of `target` shown so far. `animate` false (or reduced motion) shows
  * it whole. A target that is not a continuation (the text started over) keeps
- * only what both share and writes the rest anew. */
-export function useTypewriter(target: string, animate: boolean): string {
+ * only what both share and writes the rest anew. With `seconds`, a text that
+ * arrived whole is written at a steady pace over that time. */
+export function useTypewriter(target: string, animate: boolean, seconds?: number): string {
   const still = !animate || reducedMotion()
   const [count, setCount] = useState(0)
   const shown = useRef(0)
@@ -38,16 +39,20 @@ export function useTypewriter(target: string, animate: boolean): string {
     shown.current = Math.min(shown.current, commonPrefix(previous.current, target))
     previous.current = target
     let last = performance.now()
+    let owed = 0 // fractions of a letter carried to the next frame
     let id = nextFrame(function step(now: number) {
       const backlog = target.length - shown.current
-      const add = Math.max(1, Math.round((Math.max(MIN_CPS, backlog / CATCH_UP_S) * (now - last)) / 1000))
+      const pace = seconds ? target.length / seconds : Math.max(MIN_CPS, backlog / CATCH_UP_S)
+      owed += (pace * (now - last)) / 1000
+      const add = Math.max(0, Math.floor(owed))
+      owed -= add
       last = now
       shown.current = Math.min(target.length, shown.current + add)
       setCount(shown.current)
       if (shown.current < target.length) id = nextFrame(step)
     })
     return () => cancelFrame(id)
-  }, [target, still])
+  }, [target, still, seconds])
 
   return still ? target : target.slice(0, count)
 }

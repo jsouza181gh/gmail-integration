@@ -47,6 +47,7 @@ class MeOut(Schema):
     onboarding_done: bool
     theme_mode: ThemeMode
     theme_accent: str
+    display_name: str | None
 
 
 class SessionOut(Schema):
@@ -121,7 +122,8 @@ def me(request: Request, user_id: int = Depends(require_user)) -> MeOut:
         return MeOut(username=user.username, role=user.role, email=user.email,
                      onboarding_step=user.onboarding_step,
                      onboarding_done=is_complete(user.onboarding_step),
-                     theme_mode=_mode(user.theme_mode), theme_accent=user.theme_accent)
+                     theme_mode=_mode(user.theme_mode), theme_accent=user.theme_accent,
+                     display_name=user.display_name)
 
 
 def _mode(raw: str) -> ThemeMode:

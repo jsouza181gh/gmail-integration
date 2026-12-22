@@ -185,7 +185,7 @@ def test_signup_creates_user_and_account_then_onboarding_walks_to_done(
     with system_scope(), session_factory() as s:
         user = s.scalars(select(User).where(User.email == INVITE_EMAIL)).one()
         account = s.scalars(select(GmailAccount).where(GmailAccount.user_id == user.id)).one()
-        assert (user.role, user.onboarding_step, user.google_sub) == ("member", "totp", "sub-ana")
+        assert (user.role, user.onboarding_step, user.google_sub) == ("member", "name", "sub-ana")
         assert user.password_hash is None and user.totp_secret_enc is None
         assert s.scalars(select(Invite)).one().accepted_at is not None
         account_id = account.id
@@ -201,7 +201,8 @@ def test_signup_creates_user_and_account_then_onboarding_walks_to_done(
     assert c.get("/api/auth/me").status_code == 401  # the onboarding cookie opens nothing else
     assert c.get("/api/admin/invites").status_code == 401
     st = c.get("/api/onboarding/state").json()
-    assert (st["step"], st["done"], st["email"], st["totp_confirmed"]) == ("totp", False, INVITE_EMAIL, False)
+    assert (st["step"], st["done"], st["email"], st["totp_confirmed"]) == ("name", False, INVITE_EMAIL, False)
+    assert c.post("/api/onboarding/name", json={"name": "Ana"}).status_code == 204
 
     started = c.post("/api/onboarding/totp/start").json()
     qr = c.get("/api/onboarding/totp/qr.svg")
@@ -252,6 +253,7 @@ def test_password_step_can_be_skipped(api: Api, saved: Saved) -> None:
     token = invite(api)
     adopt(api, signup_handler(state("signup", token), identity(), api.deps))
     c = api.client
+    assert c.post("/api/onboarding/name", json={"name": ""}).status_code == 204
     started = c.post("/api/onboarding/totp/start")
     assert started.status_code == 200, started.text
     secret = started.json()["secret"]

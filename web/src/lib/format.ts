@@ -32,6 +32,16 @@ export function formatDateTime(value: string | Date | null): string {
   return `${formatDate(d)} ${pad(d.getHours())}:${pad(d.getMinutes())}`
 }
 
+/** "12/12" from a plain date. */
+export function formatDayMonth(value: string | null): string {
+  return formatDate(value).slice(0, 5)
+}
+
+/** The local day as YYYY-MM-DD. */
+export function toIsoDay(d: Date): string {
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
+}
+
 function dayNumber(d: Date): number {
   return Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / DAY_MS
 }

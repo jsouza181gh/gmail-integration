@@ -4,10 +4,11 @@ import { http } from 'msw'
 import { afterEach, expect, test, vi } from 'vitest'
 import type { KeysStatus, Settings } from '../src/api/schemas'
 import * as nav from '../src/lib/nav'
+import { board } from './fixtures'
 import { json, noContent, renderApp, signedIn } from './render'
 import { server } from './server'
 
-const EMPTY_RELEVANT = { items: [], total: 0, all: 0, due_soon: 0 }
+const EMPTY_RELEVANT = board()
 
 const keys: KeysStatus = { configured: true, has_backfill_key: false, validated_at: '2026-11-20T10:00:00Z', last_error: null }
 const settings: Settings = {
@@ -23,7 +24,7 @@ const gmail = { email_address: 'joao@gmail.com', status: 'connected', last_sync_
 
 afterEach(() => vi.restoreAllMocks())
 
-const STEPS = ['gmail', 'totp', 'password_optional', 'llm_key', 'finish', 'done']
+const STEPS = ['gmail', 'name', 'totp', 'password_optional', 'llm_key', 'finish', 'done']
 const onboarding = (step: string) => ({
   step, steps: STEPS, done: step === 'done', email: 'ana@example.com',
   has_password: false, totp_confirmed: false,
@@ -93,7 +94,7 @@ test('api_no_account_sends_user_to_the_onboarding', async () => {
     http.get('/api/onboarding/state', () => json(onboarding('gmail'))),
   )
   renderApp('/')
-  expect(await screen.findByText('Etapa 1 de 5: Gmail')).toBeInTheDocument()
+  expect(await screen.findByText('Etapa 1 de 6: Gmail')).toBeInTheDocument()
 })
 
 // --- nav ------------------------------------------------------------------------
@@ -116,7 +117,7 @@ test('member_opening_admin_is_sent_home', async () => {
   server.use(http.get('/api/emails/relevant', () => json(EMPTY_RELEVANT)))
   renderApp('/admin')
   await waitFor(() => expect(screen.queryByRole('heading', { name: 'Administração' })).toBeNull())
-  expect(await screen.findByRole('heading', { name: /Relevantes|Nada/i })).toBeInTheDocument()
+  expect(await screen.findByRole('heading', { name: /^(Bom dia|Boa tarde|Boa noite)/ })).toBeInTheDocument()
 })
 
 // --- settings -------------------------------------------------------------------
@@ -344,7 +345,7 @@ test('finish_screen_sends_the_backfill_choice_and_goes_home', async () => {
   const user = userEvent.setup()
   renderApp('/onboarding')
   expect(await screen.findByRole('heading', { name: 'Tudo pronto' })).toBeInTheDocument()
-  expect(screen.getByText('Etapa 5 de 5: Pronto')).toBeInTheDocument()
+  expect(screen.getByText('Etapa 6 de 6: Pronto')).toBeInTheDocument()
   await user.click(screen.getByRole('switch', { name: /e-mails antigos/ }))
   await user.click(screen.getByRole('button', { name: 'Começar sem o histórico' }))
   await waitFor(() => expect(body).toEqual({ backfill: false }))
