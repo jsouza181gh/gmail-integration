@@ -1,48 +1,52 @@
-import { useEffect, useState } from 'react'
-import { streamGreeting } from '../../api/stream'
+import { useQuery } from '@tanstack/react-query'
+import { Link } from 'react-router'
+import { greeting } from '../../api/endpoints'
+import { useMe } from '../../api/hooks'
+import { longDate } from '../../lib/format'
+import { headline, headlineSize } from '../../lib/greeting'
 import { useTypewriter } from '../../lib/typewriter'
-import { CrivoMark, CrivoWordmark } from '../../ui/Brand'
+import { CrivoMark } from '../../ui/Brand'
+import { Icon } from '../../ui/Icon'
 
-type GreetingState = 'loading' | 'writing' | 'done' | 'error'
+const TYPING_S = 1.5
 
-/** The greeting the server streams (written by the model, from the same counts). */
-function useGreeting(): { text: string; state: GreetingState } {
-  const [text, setText] = useState('')
-  const [state, setState] = useState<GreetingState>('loading')
-  useEffect(() => {
-    const ctl = new AbortController()
-    streamGreeting((t) => {
-      setText(t)
-      setState('writing')
-    }, ctl.signal)
-      .then((final) => {
-        setText(final)
-        setState('done')
-      })
-      .catch(() => {
-        if (!ctl.signal.aborted) setState('error')
-      })
-    return () => ctl.abort()
-  }, [])
-  return { text, state }
-}
-
-export function Greeting({ kicker, fallback }: { kicker: string; fallback: string }) {
-  const g = useGreeting()
-  const text = g.state === 'error' ? fallback : g.text
-  const typed = useTypewriter(text, true)
-  const writing = g.state === 'loading' || g.state === 'writing' || typed.length < text.length
+/** The fixed greeting, then what the model has to say, typed when it arrives. */
+export function Greeting({ now }: { now: Date }) {
+  const me = useMe()
+  // one answer per visit: a new one while reading would retype the text
+  const answer = useQuery({
+    queryKey: ['greeting'],
+    queryFn: greeting,
+    staleTime: Infinity,
+    gcTime: 0,
+    retry: false,
+  })
+  const title = headline(now, me.data?.display_name ?? answer.data?.name ?? null)
+  const text = answer.data?.text ?? ''
+  const typed = useTypewriter(text, true, TYPING_S)
   return (
     <header className="greet">
-      <span className="greet__brand">
+      <div className="greet__bar">
         <CrivoMark size={30} />
-        <CrivoWordmark height={22} />
-      </span>
-      <div className="greet__text">
-        <span className="t-small ia-subtle">{kicker}</span>
-        <h1 className={writing ? 'greet__line typing' : 'greet__line'} aria-busy={writing}>
-          {typed || <span className="sr-only">Relevantes</span>}
-        </h1>
+        <Link to="/caixa?buscar=1" className="greet__search" aria-label="Buscar na caixa">
+          <Icon name="search" />
+        </Link>
+      </div>
+      <div>
+        <div className="greet__top">
+          <h1 className={`greet__title greet__title--${headlineSize(title)}`}>{title}</h1>
+          <span className="greet__date t-small ia-subtle">{longDate(now)}</span>
+        </div>
+        <div className={text ? 'greet__answer greet__answer--open' : 'greet__answer'}>
+          {/* the part not typed yet already takes its room, so nothing below moves */}
+          <p className="greet__line" aria-hidden="true">
+            <span className={typed.length < text.length ? 'greet__typed typing' : 'greet__typed'}>{typed}</span>
+            <span className="greet__rest">{text.slice(typed.length)}</span>
+          </p>
+        </div>
+        <p className="sr-only" aria-live="polite">
+          {text}
+        </p>
       </div>
     </header>
   )

@@ -54,6 +54,7 @@ export interface EmailFilters {
 export const listEmails = (p: EmailFilters = {}) =>
   request('GET', '/api/emails', { query: { ...p }, schema: s.EmailPage })
 export const relevantBoard = () => request('GET', '/api/emails/relevant', { schema: s.RelevantBoard })
+export const greeting = () => request('GET', '/api/home/greeting', { schema: s.GreetingOut })
 export const markSeen = (id: string) => request('POST', `/api/emails/${enc(id)}/seen`)
 export const markDone = (id: string) => request('POST', `/api/emails/${enc(id)}/done`)
 export const snooze = (id: string, until: string) =>

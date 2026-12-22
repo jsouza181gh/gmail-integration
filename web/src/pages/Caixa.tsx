@@ -1,6 +1,6 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
-import { Link, useParams } from 'react-router'
+import { Link, useParams, useSearchParams } from 'react-router'
 import { approve, categories, emailDetail, listEmails, markSeen, reclassify, reject } from '../api/endpoints'
 import { ApiError } from '../api/errors'
 import { qk } from '../api/hooks'
@@ -36,6 +36,7 @@ export default function Caixa() {
   const { emailId } = useParams()
   const [category, setCategory] = useState<string | undefined>()
   const [onlyRelevant, setOnlyRelevant] = useState(false)
+  const [params] = useSearchParams()
   const [search, setSearch] = useState('')
   const q = useDebounced(search.trim(), 300)
   const [now] = useState(() => new Date())
@@ -79,6 +80,7 @@ export default function Caixa() {
                 <input
                   type="search"
                   aria-label="Buscar na caixa"
+                  autoFocus={params.get('buscar') === '1'}
                   placeholder="Buscar na caixa"
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}

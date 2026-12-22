@@ -5,7 +5,7 @@ import { markDone, markSeen, relevantBoard, snooze } from '../../api/endpoints'
 import { qk, useBackfill, usePendingCount } from '../../api/hooks'
 import type { EmailListItem, RelevantBoard } from '../../api/schemas'
 import { DECISION_DELAY_MS, useDeferred } from '../../lib/deferred'
-import { formatDayMonth, formatPercent, longDate } from '../../lib/format'
+import { formatDayMonth, formatPercent } from '../../lib/format'
 import { Empty } from '../../ui/Empty'
 import { Icon } from '../../ui/Icon'
 import { Page } from '../../ui/Page'
@@ -78,7 +78,7 @@ export default function Relevantes() {
 
   return (
     <Page>
-      <Greeting kicker={longDate(now)} fallback="Relevantes" />
+      <Greeting now={now} />
 
       <nav className="summary" aria-label="Resumo">
         <Link className="summary__item" to="/aprovacoes">

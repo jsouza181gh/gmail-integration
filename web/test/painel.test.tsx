@@ -117,7 +117,7 @@ test('member_opening_admin_is_sent_home', async () => {
   server.use(http.get('/api/emails/relevant', () => json(EMPTY_RELEVANT)))
   renderApp('/admin')
   await waitFor(() => expect(screen.queryByRole('heading', { name: 'Administração' })).toBeNull())
-  expect(await screen.findByRole('heading', { name: /Relevantes|Nada/i })).toBeInTheDocument()
+  expect(await screen.findByRole('heading', { name: /^(Bom dia|Boa tarde|Boa noite)/ })).toBeInTheDocument()
 })
 
 // --- settings -------------------------------------------------------------------

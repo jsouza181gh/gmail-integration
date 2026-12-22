@@ -1,8 +1,6 @@
 // Server-sent events over fetch + ReadableStream instead of EventSource, so the
 // 401 -> refresh path is the same as every other call.
 //  - GET /api/chat/messages/:id/stream: snapshots of one chat turn (`turn`)
-//  - GET /api/home/greeting: the greeting being written (`text`), then `done`
-import { z } from 'zod'
 import { authedFetch } from './client'
 import { ApiError, BAD_RESPONSE, fallbackDetail } from './errors'
 import { Turn } from './schemas'
@@ -66,20 +64,4 @@ export async function streamTurn(
     if (FINAL.has(parsed.data.assistant.status)) return 'done'
   }
   return 'closed'
-}
-
-const GreetingText = z.object({ text: z.string() })
-
-/** Calls `onText` with the greeting written so far; resolves with the one to keep. */
-export async function streamGreeting(onText: (text: string) => void, signal: AbortSignal): Promise<string> {
-  let last = ''
-  for await (const { event, data } of sseEvents('/api/home/greeting', signal)) {
-    const parsed = GreetingText.safeParse(data)
-    if (!parsed.success) throw new ApiError(0, BAD_RESPONSE)
-    last = parsed.data.text
-    onText(last)
-    if (event === 'done') return last
-  }
-  if (!last) throw new ApiError(0, BAD_RESPONSE)
-  return last
 }

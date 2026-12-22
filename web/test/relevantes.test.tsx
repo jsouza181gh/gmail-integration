@@ -218,3 +218,85 @@ test('summary_failure_does_not_hide_the_list', async () => {
   renderApp('/')
   expect(await screen.findByText('Conta da Light')).toBeInTheDocument()
 })
+
+const ANSWER = 'Comece pela rematrícula da Escola Viva, que fecha hoje.'
+
+/** /me with a name (or none) and the greeting answer, held until `release()`. */
+function greetWith(answer: { text: string; name: string | null } | null, displayName: string | null = 'João') {
+  load({ deadlines: [school] })
+  let release = () => {}
+  const held = new Promise<void>((r) => { release = r })
+  server.use(
+    http.get('/api/auth/me', () => json({ username: 'joao', role: 'admin', display_name: displayName })),
+    http.get('/api/home/greeting', async () => {
+      await held
+      return answer ? json(answer) : json({ detail: 'erro' }, 500)
+    }),
+  )
+  return () => release()
+}
+const typed = () => document.querySelector('.greet__typed')?.textContent ?? ''
+
+test('headline_shows_before_the_model_answers', async () => {
+  const release = greetWith({ text: ANSWER, name: 'João' })
+  renderApp('/')
+  expect(await screen.findByRole('heading', { level: 1, name: 'Boa tarde, João!' })).toBeInTheDocument()
+  await settle(50)
+  expect(document.querySelector('.typing')).toBeNull()
+  expect(typed()).toBe('')
+  release()
+})
+
+test('answer_is_typed_then_the_caret_goes_away', async () => {
+  const release = greetWith({ text: ANSWER, name: 'João' })
+  renderApp('/')
+  await screen.findByRole('heading', { level: 1 })
+  release()
+  await waitFor(() => expect(document.querySelector('.typing')).not.toBeNull())
+  expect(typed().length).toBeLessThan(ANSWER.length)
+  await waitFor(() => expect(typed()).toBe(ANSWER))
+  expect(document.querySelector('.typing')).toBeNull()
+  // read out once and whole, not letter by letter
+  expect(document.querySelector('.greet [aria-live="polite"]')).toHaveTextContent(ANSWER)
+  expect(document.querySelector('.greet__line')).toHaveAttribute('aria-hidden', 'true')
+})
+
+test('reduced_motion_shows_the_answer_at_once', async () => {
+  vi.stubGlobal('matchMedia', (query: string) => ({
+    matches: query.includes('reduced-motion'),
+    addEventListener: () => {},
+    removeEventListener: () => {},
+  }))
+  try {
+    greetWith({ text: ANSWER, name: 'João' })()
+    renderApp('/')
+    await waitFor(() => expect(typed()).not.toBe(''))
+    expect(typed()).toBe(ANSWER)
+    expect(document.querySelector('.typing')).toBeNull()
+  } finally {
+    vi.unstubAllGlobals()
+  }
+})
+
+test('greeting_error_keeps_only_the_headline', async () => {
+  greetWith(null)()
+  renderApp('/')
+  expect(await screen.findByRole('heading', { level: 1, name: 'Boa tarde, João!' })).toBeInTheDocument()
+  await settle(100)
+  expect(typed()).toBe('')
+  expect(screen.getByText('Rematrícula')).toBeInTheDocument()
+})
+
+test('name_from_the_answer_fills_a_missing_one', async () => {
+  const release = greetWith({ text: '', name: 'Ana' }, null)
+  renderApp('/')
+  expect(await screen.findByRole('heading', { level: 1, name: 'Boa tarde!' })).toBeInTheDocument()
+  release()
+  expect(await screen.findByRole('heading', { level: 1, name: 'Boa tarde, Ana!' })).toBeInTheDocument()
+})
+
+test('phone_bar_leads_to_the_inbox_search', async () => {
+  greetWith(null)()
+  renderApp('/')
+  expect(await screen.findByRole('link', { name: 'Buscar na caixa' })).toHaveAttribute('href', '/caixa?buscar=1')
+})

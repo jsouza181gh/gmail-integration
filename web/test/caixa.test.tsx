@@ -226,3 +226,15 @@ test('first_email_shown_by_default_is_not_marked_seen', async () => {
   await new Promise((r) => setTimeout(r, 50))
   expect(seen).toEqual([])
 })
+
+test('search_opens_focused_from_the_magnifier', async () => {
+  load()
+  renderApp('/caixa?buscar=1')
+  expect(await screen.findByLabelText('Buscar na caixa')).toHaveFocus()
+})
+
+test('search_is_not_focused_on_a_plain_visit', async () => {
+  load()
+  renderApp('/caixa')
+  expect(await screen.findByLabelText('Buscar na caixa')).not.toHaveFocus()
+})
