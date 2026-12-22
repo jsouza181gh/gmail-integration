@@ -8,7 +8,7 @@ import { json, noContent, renderApp, signedIn } from './render'
 
 vi.mock('../src/lib/deferred', async (orig) => ({
   ...(await orig<typeof import('../src/lib/deferred')>()),
-  DECISION_DELAY_MS: 200,
+  DECISION_DELAY_MS: 1000,
 }))
 
 beforeEach(() => {
@@ -84,8 +84,37 @@ test('undo_brings_the_item_back_and_saves_nothing', async () => {
   expect(screen.getByText('Marcado como visto')).toBeInTheDocument()
   await user.click(screen.getByRole('button', { name: /Desfazer/ }))
   expect(screen.getByText('Convite para palestra')).toBeInTheDocument()
-  await settle(300)
+  await settle(1200)
   expect(posts).toEqual([])
+})
+
+test('undo_still_works_after_leaving_the_screen', async () => {
+  const posts = load({ deadlines: [school, light] })
+  const user = userEvent.setup()
+  renderApp('/')
+  await screen.findByText('Rematrícula')
+  await user.click(screen.getAllByRole('button', { name: 'Feito' })[0]!)
+  await user.click(screen.getAllByRole('link', { name: /Conta/ }).find((a) => a.getAttribute('href') === '/conta')!)
+  await user.click(screen.getByRole('button', { name: /Desfazer/ }))
+  await settle(1200)
+  expect(posts).toEqual([])
+  await user.click(screen.getAllByRole('link', { name: /Relevantes/ })[0]!)
+  expect(await screen.findByText('Rematrícula')).toBeInTheDocument()
+})
+
+test('a_mark_is_saved_after_leaving_and_stays_hidden_on_return', async () => {
+  const posts = load({ deadlines: [school, light] })
+  const user = userEvent.setup()
+  renderApp('/')
+  await screen.findByText('Rematrícula')
+  await user.click(screen.getAllByRole('button', { name: 'Feito' })[0]!)
+  await user.click(screen.getAllByRole('link', { name: /Conta/ }).find((a) => a.getAttribute('href') === '/conta')!)
+  await user.click(screen.getAllByRole('link', { name: /Relevantes/ })[0]!)
+  expect(await screen.findByText('Conta da Light')).toBeInTheDocument()
+  expect(screen.queryByText('Rematrícula')).not.toBeInTheDocument()
+  await waitFor(() => expect(posts).toEqual([{ path: '/api/emails/b/done', body: null }]))
+  await settle(50)
+  expect(screen.queryByText('Rematrícula')).not.toBeInTheDocument()
 })
 
 test('two_done_in_a_row_stay_hidden_after_refetch', async () => {

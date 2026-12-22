@@ -82,6 +82,9 @@ def test_faithful_rejects_invented_numbers_links_and_long_text() -> None:
     assert not faithful("Comece pela Receita, que venceu há 9 dias.", TWO_DEADLINES)
     assert not faithful("Veja https://x.com agora.", TWO_DEADLINES)
     assert not faithful("Veja x.com.br agora.", TWO_DEADLINES)
+    assert not faithful("Acesse GOLPE.COM agora.", TWO_DEADLINES)
+    assert not faithful("Veja Golpe.Com agora.", TWO_DEADLINES)
+    assert not faithful("Veja HTTPS://GOLPE agora.", TWO_DEADLINES)
     assert not faithful("a" * 281, TWO_DEADLINES)
     assert not faithful("", TWO_DEADLINES)
 

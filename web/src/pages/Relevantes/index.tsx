@@ -1,62 +1,19 @@
-import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
 import { Link } from 'react-router'
 import { markDone, markSeen, relevantBoard, snooze } from '../../api/endpoints'
 import { qk, useBackfill, usePendingCount } from '../../api/hooks'
-import type { EmailListItem, RelevantBoard } from '../../api/schemas'
-import { DECISION_DELAY_MS, useDeferred } from '../../lib/deferred'
+import type { EmailListItem } from '../../api/schemas'
 import { formatDayMonth, formatPercent } from '../../lib/format'
+import { useMarks, withoutEmails } from '../../lib/marks'
 import { Empty } from '../../ui/Empty'
 import { Icon } from '../../ui/Icon'
 import { Page } from '../../ui/Page'
 import { Progress } from '../../ui/Progress'
-import { useToast } from '../../ui/Toast'
 import { Block, LaterBlock } from './Block'
 import { Greeting } from './Greeting'
 
 const EMPTY = { items: [], total: 0 }
-
-function without(board: RelevantBoard, gone: (id: string) => boolean): RelevantBoard {
-  const left = ({ items, total }: RelevantBoard['unseen']) => {
-    const kept = items.filter((e) => !gone(e.id))
-    return { items: kept, total: total - (items.length - kept.length) }
-  }
-  return { deadlines: left(board.deadlines), unseen: left(board.unseen), later: left(board.later) }
-}
-
-/** Marks an e-mail: it leaves the screen at once and is saved when "Desfazer" runs out. */
-function useMarks() {
-  const qc = useQueryClient()
-  const toast = useToast()
-  const deferred = useDeferred(DECISION_DELAY_MS)
-  const [hidden, setHidden] = useState<ReadonlySet<string>>(new Set())
-
-  const mark = (id: string, text: string, send: () => Promise<unknown>) => {
-    const show = () => setHidden((h) => new Set([...h].filter((other) => other !== id)))
-    setHidden((h) => new Set(h).add(id))
-    deferred.schedule(text, async () => {
-      // also out of the cache: leaving the screen now and coming back must not bring it back
-      const before = qc.getQueryData<RelevantBoard>(qk.relevant)
-      qc.setQueryData<RelevantBoard>(qk.relevant, (b) => b && without(b, (other) => other === id))
-      try {
-        await send()
-      } catch {
-        qc.setQueryData(qk.relevant, before) // offline, the refetch below fails too
-        toast.show('Não foi possível salvar. Tente de novo.')
-      }
-      show() // from here on the list itself tells
-      await qc.invalidateQueries({ queryKey: qk.relevant })
-    })
-    toast.show(text, {
-      undo: () => {
-        deferred.cancel()
-        show()
-      },
-      ms: DECISION_DELAY_MS,
-    })
-  }
-  return { hidden, mark }
-}
 
 export default function Relevantes() {
   const board = useQuery({ queryKey: qk.relevant, queryFn: relevantBoard })
@@ -67,7 +24,7 @@ export default function Relevantes() {
 
   const percent = backfill.data?.percent ?? null
   const { deadlines, unseen, later } = board.data
-    ? without(board.data, (id) => hidden.has(id))
+    ? withoutEmails(board.data, (id) => hidden.has(id))
     : { deadlines: EMPTY, unseen: EMPTY, later: EMPTY }
   const nothing = deadlines.items.length + unseen.items.length + later.items.length === 0
 

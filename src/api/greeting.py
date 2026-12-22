@@ -22,7 +22,7 @@ CACHE_MAX = 512
 ITEMS_MAX = 5  # per block, in the prompt
 SUBJECT_MAX = 100
 _NUMBER = re.compile(r"\d+")
-_LINK = re.compile(r"https?:|www\.|\b[\w-]+\.[a-z]{2,}\b")
+_LINK = re.compile(r"https?:|www\.|\b[\w-]+\.[a-z]{2,}\b", re.IGNORECASE)
 _ALL_CLEAR = re.compile(r"\btudo em dia\b", re.IGNORECASE)
 _IN_WORDS = {
     "dois": 2, "duas": 2, "três": 3, "quatro": 4, "cinco": 5, "seis": 6,

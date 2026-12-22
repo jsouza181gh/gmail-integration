@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react'
 import { Outlet, useLocation, useNavigate } from 'react-router'
 import { logout } from '../api/endpoints'
 import { useMe, usePendingCount } from '../api/hooks'
+import { MarksProvider } from '../lib/marks'
 import { useThemeSync } from '../lib/theme'
 import { BottomNav } from './BottomNav'
 import { ChatFab } from './ChatFab'
@@ -53,7 +54,9 @@ export function Shell() {
       </div>
       <main className="shell__main">
         <WarningsBanner />
-        <Outlet />
+        <MarksProvider>
+          <Outlet />
+        </MarksProvider>
       </main>
       {fab ? <ChatFab /> : null}
       <div className="shell__bottom">
