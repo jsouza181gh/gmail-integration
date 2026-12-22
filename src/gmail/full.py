@@ -63,7 +63,7 @@ def parse_full(raw: Mapping[str, object]) -> FullMessage:
     msg = _Message.model_validate(raw)
     headers = {h.name: h.value for h in msg.payload.headers}
     return FullMessage(
-        summary=summary_from(msg.id, msg.snippet, headers),
+        summary=summary_from(msg.id, msg.snippet, headers, msg.labelIds),
         body=extract_body(msg.payload, max_chars=BODY_STORE_MAX),
         attachments=tuple(_ref(p) for p in _walk(msg.payload) if _is_attachment(p)),
     )

@@ -88,3 +88,8 @@ def test_fetch_view_gone_raises() -> None:
 
     with pytest.raises(LookupError):
         fetch_view(FakeService(messages__get=get), "m1")
+
+
+def test_parse_full_reads_the_unread_label() -> None:
+    assert parse_full({**full_message("m1"), "labelIds": ["UNREAD"]}).summary.unread
+    assert not parse_full({**full_message("m1"), "labelIds": ["INBOX"]}).summary.unread

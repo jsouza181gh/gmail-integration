@@ -1,13 +1,14 @@
 """Incremental sync: Gmail history -> emails table -> agent + index jobs per new email."""
 import threading
 from collections.abc import Callable
+from datetime import UTC, datetime, timedelta
 
 from googleapiclient.discovery import Resource
 from googleapiclient.errors import HttpError
 from pydantic import BaseModel
 
 from src.db.store import Store
-from src.gmail.messages import MessageSummary, message_summary
+from src.gmail.messages import UNREAD, MessageSummary, message_summary
 from src.jobs.store import JobStore
 from src.jobs.types import IndexEmailJob, ProcessEmailJob
 from src.llm.types import Schema
@@ -16,10 +17,17 @@ from src.utils.console import log
 USER_ID = "me"
 WEBHOOK_QUERY = "webhook:inbox"
 FALLBACK_DAYS = 7
+UNREAD_DAYS = 30  # how far back Relevantes shows mail not seen yet
 
 
 class HistoryExpired(Exception):
     """startHistoryId is too old; Gmail no longer has the history."""
+
+
+class HistoryDelta(Schema):
+    added: list[str]
+    read: list[str]  # lost the UNREAD label
+    latest: str  # newest historyId seen
 
 
 class SyncResult(Schema):
@@ -37,8 +45,14 @@ class _Added(BaseModel):
     message: _MessageRef
 
 
+class _LabelsRemoved(BaseModel):
+    message: _MessageRef
+    labelIds: list[str] = []
+
+
 class _HistoryRecord(BaseModel):
     messagesAdded: list[_Added] = []
+    labelsRemoved: list[_LabelsRemoved] = []
 
 
 class _HistoryPage(BaseModel):
@@ -56,16 +70,16 @@ class _Profile(BaseModel):
     historyId: str
 
 
-def list_new_message_ids(service: Resource, start_history_id: str) -> tuple[list[str], str]:
-    """Ids of messages added to INBOX since start_history_id, plus the newest
-    historyId seen."""
-    ids: list[str] = []
+def list_history(service: Resource, start_history_id: str) -> HistoryDelta:
+    """INBOX messages added and messages read since start_history_id."""
+    added: dict[str, None] = {}  # ordered, without repeats
+    read: dict[str, None] = {}
     latest, page_token = start_history_id, None
     while True:
         params: dict[str, str | list[str]] = {
             "userId": USER_ID,
             "startHistoryId": start_history_id,
-            "historyTypes": ["messageAdded"],
+            "historyTypes": ["messageAdded", "labelRemoved"],
             "labelId": "INBOX",
         }
         if page_token:
@@ -78,22 +92,19 @@ def list_new_message_ids(service: Resource, start_history_id: str) -> tuple[list
             raise
         page = _HistoryPage.model_validate(raw)
         for record in page.history:
-            for added in record.messagesAdded:
-                if added.message.id not in ids:
-                    ids.append(added.message.id)
+            added.update((a.message.id, None) for a in record.messagesAdded)
+            read.update((r.message.id, None) for r in record.labelsRemoved if UNREAD in r.labelIds)
         latest = page.historyId or latest
         page_token = page.nextPageToken
         if not page_token:
-            return ids, latest
+            return HistoryDelta(added=list(added), read=list(read), latest=latest)
 
 
-def list_recent_inbox_ids(service: Resource, days: int = FALLBACK_DAYS) -> tuple[list[str], str]:
-    """Fallback when the history cursor expired: recent INBOX ids and the
-    mailbox's current historyId (the new cursor)."""
+def _list_ids(service: Resource, q: str) -> list[str]:
     ids: list[str] = []
     page_token: str | None = None
     while True:
-        params = {"userId": USER_ID, "q": f"in:inbox newer_than:{days}d"}
+        params = {"userId": USER_ID, "q": q}
         if page_token:
             params["pageToken"] = page_token
         page = _ListPage.model_validate(
@@ -102,11 +113,20 @@ def list_recent_inbox_ids(service: Resource, days: int = FALLBACK_DAYS) -> tuple
         ids.extend(m.id for m in page.messages)
         page_token = page.nextPageToken
         if not page_token:
-            break
+            return ids
+
+
+def recent_as_delta(store: Store, service: Resource) -> HistoryDelta:
+    """Fallback when the history cursor expired: recent INBOX ids, the known
+    unseen mail that is no longer unread in Gmail, and the current historyId."""
+    added = _list_ids(service, f"in:inbox newer_than:{FALLBACK_DAYS}d")
+    unread = set(_list_ids(service, f"in:inbox is:unread newer_than:{UNREAD_DAYS}d"))
+    unseen = store.unseen_ids(datetime.now(UTC) - timedelta(days=UNREAD_DAYS - 1))
     profile = _Profile.model_validate(
         service.users().getProfile(userId=USER_ID).execute(num_retries=5)
     )
-    return ids, profile.historyId
+    read = [i for i in unseen if i not in unread]
+    return HistoryDelta(added=added, read=read, latest=profile.historyId)
 
 
 def _summary_or_none(service: Resource, message_id: str) -> MessageSummary | None:
@@ -130,18 +150,19 @@ def sync_inbox(store: Store, service: Resource, jobs: JobStore) -> SyncResult:
         raise RuntimeError("estado do watch ausente; ensure_watch ainda não rodou")
 
     try:
-        ids, latest = list_new_message_ids(service, state.history_id)
+        delta = list_history(service, state.history_id)
     except HistoryExpired:
         log("historyId expirado; fallback para os últimos dias da INBOX")
-        ids, latest = list_recent_inbox_ids(service)
+        delta = recent_as_delta(store, service)
 
     run_id = store.get_or_create_run(WEBHOOK_QUERY).id
-    known = store.known_ids(ids)
-    summaries = [_summary_or_none(service, i) for i in ids if i not in known]
+    known = store.known_ids(delta.added)
+    summaries = [_summary_or_none(service, i) for i in delta.added if i not in known]
     # Alerts this system mails to itself must never feed the agent (no loops).
     new_emails = [s for s in summaries if s and not s.system]
     store.ingest(run_id, [e.id for e in new_emails] + list(known), new_emails)
-    store.set_history_id(latest)
+    store.mark_seen(delta.read)
+    store.set_history_id(delta.latest)
 
     enqueued = sum(jobs.enqueue(ProcessEmailJob(email_id=e.id)) for e in new_emails)
     for e in new_emails:  # body, attachments and vector for search/RAG

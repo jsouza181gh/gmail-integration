@@ -1,5 +1,5 @@
 from collections.abc import Iterable, Mapping, Sequence
-from datetime import datetime
+from datetime import UTC, datetime
 
 from sqlalchemy import func, select, update
 from sqlalchemy.dialects import postgresql, sqlite
@@ -13,6 +13,7 @@ from src.classification.taxonomy import (
     Taxonomy,
     TaxonomySpec,
 )
+from src.db import attention
 from src.db.models import (
     AgentRun,
     Base,
@@ -95,6 +96,17 @@ class Store:
         with self.sf() as s:
             return set(s.scalars(select(Email.id).where(Email.id.in_(ids))))
 
+    def unseen_ids(self, since: datetime) -> list[str]:
+        """Inbox e-mails received after `since` and not seen yet."""
+        with self.sf() as s:
+            return list(s.scalars(select(Email.id).where(
+                Email.source == "inbox", Email.seen_at.is_(None), Email.received_at >= since,
+            )))
+
+    def mark_seen(self, ids: Sequence[str]) -> None:
+        with self.sf.begin() as s:
+            attention.mark_seen(s, ids, datetime.now(UTC))
+
     @staticmethod
     def _ingest(
         s: Session, run_id: int, all_ids: Sequence[str], new_emails: Sequence[MessageSummary]
@@ -110,6 +122,7 @@ class Store:
                     "date": e.date,
                     "snippet": e.snippet,
                     "received_at": e.received_at,
+                    "seen_at": None if e.unread else datetime.now(UTC),
                 }
                 for e in new_emails
             ],

@@ -30,7 +30,7 @@ def start_gmail_watch(service: Resource) -> WatchResponse:
         )
     request = {
         "topicName": topic,
-        "labelIds": ["INBOX"],
+        "labelIds": ["INBOX", "UNREAD"],  # UNREAD: mail read in Gmail counts as seen
         "labelFilterBehavior": "INCLUDE",
     }
     return WatchResponse.model_validate(
