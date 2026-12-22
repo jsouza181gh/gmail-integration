@@ -290,7 +290,7 @@ test('answer_is_typed_then_the_caret_goes_away', async () => {
   expect(document.querySelector('.greet__line')).toHaveAttribute('aria-hidden', 'true')
 })
 
-test('reduced_motion_shows_the_answer_at_once', async () => {
+test('the_answer_is_typed_even_with_reduced_motion', async () => {
   vi.stubGlobal('matchMedia', (query: string) => ({
     matches: query.includes('reduced-motion'),
     addEventListener: () => {},
@@ -300,7 +300,9 @@ test('reduced_motion_shows_the_answer_at_once', async () => {
     greetWith({ text: ANSWER, name: 'João' })()
     renderApp('/')
     await waitFor(() => expect(typed()).not.toBe(''))
-    expect(typed()).toBe(ANSWER)
+    expect(typed().length).toBeLessThan(ANSWER.length)
+    expect(document.querySelector('.typing')).not.toBeNull()
+    await waitFor(() => expect(typed()).toBe(ANSWER), { timeout: 4000 })
     expect(document.querySelector('.typing')).toBeNull()
   } finally {
     vi.unstubAllGlobals()
@@ -328,4 +330,6 @@ test('phone_bar_leads_to_the_inbox_search', async () => {
   greetWith(null)()
   renderApp('/')
   expect(await screen.findByRole('link', { name: 'Buscar na caixa' })).toHaveAttribute('href', '/caixa?buscar=1')
+  // the whole bar opens the search, not only the magnifier
+  expect(document.querySelector('.greet__bar')?.closest('a')).toBe(screen.getByRole('link', { name: 'Buscar na caixa' }))
 })

@@ -16,7 +16,7 @@
 - Toda consulta e escrita respeita o escopo da conta (`email_key`, `AccountOwned`).
 - Textos em pt-BR com acento; nomes exatos: "Prazos próximos", "Ainda não vistos", "Mais para frente", "Feito", "Já vi", "Lembrar depois", "Como te chamar", "Como devo te chamar?".
 - Janelas: 3 dias à frente, 7 vencido, 30 sem prazo. Dia de Brasília (`America/Sao_Paulo`).
-- Uma cor só (`--accent`); medidas do Figma. Animação desligada com `prefers-reduced-motion`.
+- Uma cor só (`--accent`); medidas do Figma. Animação desligada com `prefers-reduced-motion`, menos a digitação da saudação (decisão de 2026-12-22, depois do deploy).
 - Dados fictícios em testes. Commits terminam com `Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>`.
 - Comandos: `.venv/Scripts/python -m pytest -q <arquivo>`; em `web/`: `npx vitest run <arquivo>`.
 
@@ -300,7 +300,7 @@ expect(headlineSize('Boa tarde, Maria Aparecida dos Santos!')).toBe('sm')
 Em `relevantes.test.tsx`:
   - `headline_shows_before_the_model_answers` (resposta pendente: título na tela, sem pipe nem texto)
   - `answer_is_typed_then_the_caret_goes_away`
-  - `reduced_motion_shows_the_answer_at_once`
+  - `the_answer_is_typed_even_with_reduced_motion`
   - `greeting_error_keeps_only_the_headline`
   - `name_from_the_answer_fills_a_missing_one`
 

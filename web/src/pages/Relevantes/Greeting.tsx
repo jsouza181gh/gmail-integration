@@ -23,15 +23,15 @@ export function Greeting({ now }: { now: Date }) {
   })
   const title = headline(now, me.data?.display_name ?? answer.data?.name ?? null)
   const text = answer.data?.text ?? ''
-  const typed = useTypewriter(text, true, TYPING_S)
+  const typed = useTypewriter(text, true, { seconds: TYPING_S, ignoreReducedMotion: true })
   return (
     <header className="greet">
-      <div className="greet__bar">
+      <Link to="/caixa?buscar=1" className="greet__bar" aria-label="Buscar na caixa">
         <CrivoMark size={30} />
-        <Link to="/caixa?buscar=1" className="greet__search" aria-label="Buscar na caixa">
+        <span className="greet__search">
           <Icon name="search" size={20} />
-        </Link>
-      </div>
+        </span>
+      </Link>
       <div>
         <div className="greet__top">
           <h1 className={`greet__title greet__title--${headlineSize(title)}`}>{title}</h1>
