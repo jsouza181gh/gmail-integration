@@ -61,7 +61,9 @@ button.ia-bottomnav__item { border: 0; background: none; cursor: pointer; }
 .login__head { display: flex; flex-direction: column; align-items: center; gap: 12px; text-align: center; }
 .login__mark { display: grid; place-items: center; width: 48px; height: 48px; border-radius: 14px; background: var(--ink); color: var(--ink-inverse); }
 .login__card { display: grid; gap: 16px; padding: 24px; }
-.login__code { font: 600 24px/1 var(--font-mono); letter-spacing: .3em; text-indent: .3em; text-align: center; }
+.login__head .ia-progress { width: 100%; max-width: 240px; } /* the centered column would shrink it to 0 */
+/* Beats `.ia-input input`; width 0 lets flex size it, so the big type can't widen the card. */
+.ia-input input.login__code { width: 0; font: 600 24px/1 var(--font-mono); letter-spacing: .3em; text-indent: .3em; text-align: center; }
 
 .login__box--wide { max-width: 520px; }
 .login__or { margin: 0; text-align: center; }
@@ -267,7 +269,7 @@ button.ia-bottomnav__item { border: 0; background: none; cursor: pointer; }
 .batch-bar { position: sticky; bottom: 16px; display: flex; flex-wrap: wrap; align-items: center; gap: 12px; box-shadow: var(--shadow-raised); background: var(--raised); }
 
 /* Documentos */
-.doc-row { display: grid; grid-template-columns: 36px minmax(0, 2.2fr) minmax(0, 1.2fr) 110px 120px auto; gap: 16px; align-items: center; padding: 12px 16px; }
+.doc-row { display: grid; grid-template-columns: 36px minmax(0, 2.2fr) minmax(0, 1.2fr) 110px 120px 148px; gap: 16px; align-items: center; padding: 12px 16px; }
 .doc-row:hover { background: var(--raised); }
 .doc-head { color: var(--ink-subtle); font-size: 12px; padding-block: 10px; }
 .doc-head:hover { background: transparent; }
@@ -275,12 +277,19 @@ button.ia-bottomnav__item { border: 0; background: none; cursor: pointer; }
 .doc-row__main { display: flex; flex-direction: column; min-width: 0; gap: 2px; }
 .doc-row__title { font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .doc-row__ellipsis { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.doc-row__actions { display: flex; align-items: center; justify-content: flex-end; gap: 6px; }
 .doc-meta-sm { display: none; }
 @media (max-width: 900px) {
   .doc-row { grid-template-columns: 36px minmax(0, 1fr) auto; }
   .doc-row .doc-col-issuer, .doc-row .doc-col-amount, .doc-row .doc-col-due { display: none; }
   .doc-head { display: none; }
   .doc-row .doc-meta-sm { display: block; }
+  /* The copy button goes under the text, so the title keeps the width. */
+  .doc-row:has(.doc-copy) { row-gap: 8px; }
+  .doc-row:has(.doc-copy) > .doc-row__icon, .doc-row:has(.doc-copy) .doc-row__actions > :last-child { grid-row: 1 / span 2; }
+  .doc-row:has(.doc-copy) .doc-row__actions { display: contents; }
+  .doc-row:has(.doc-copy) .doc-row__actions > :last-child { grid-column: 3; }
+  .doc-row .doc-copy { grid-column: 2; grid-row: 2; justify-self: start; background: var(--raised); color: var(--ink); }
 }
 
 /* Execuções */
@@ -291,6 +300,14 @@ button.ia-bottomnav__item { border: 0; background: none; cursor: pointer; }
 .usage-chart { display: flex; align-items: flex-end; gap: 8px; height: 120px; padding: 8px 4px 0; border-bottom: 1px solid var(--line); }
 .usage-chart__bar { flex: 1 1 0; background: var(--raised); border-radius: 6px 6px 0 0; }
 .usage-chart__bar--now { background: var(--accent); }
+
+/* Job names break after "_" (Execucoes: JobKind), never in the middle of a word. */
+.table.queue-table td { overflow-wrap: normal; }
+@media (min-width: 640px) {
+  .table.queue-table :is(th, td) { padding-inline: 8px; }
+  .table.queue-table :is(th, td):first-child { padding-left: 16px; }
+  .table.queue-table :is(th, td):last-child { padding-right: 16px; }
+}
 
 /* Agente */
 .rule-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; align-items: end; }
@@ -307,7 +324,7 @@ button.ia-bottomnav__item { border: 0; background: none; cursor: pointer; }
 .warnings__text { min-width: 0; }
 .warnings__close { grid-column: 3; grid-row: 1; margin-top: -4px; }
 .warnings__item > .ia-btn:not(.warnings__close) { grid-column: 2; justify-self: start; margin-top: 6px; }
-.stack { display: grid; gap: var(--space-4); }
+.stack { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4); }
 .cols-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: var(--space-4); align-items: start; }
 .copy-box { display: flex; gap: var(--space-2); align-items: center; }
 .copy-box .ia-input { flex: 1; min-width: 0; }
