@@ -112,7 +112,7 @@ button { font-family: inherit; }
 .snooze { position: relative; }
 .snooze__open { width: 32px; padding: 0; }
 .snooze__label { display: none; }
-.snooze__menu { position: absolute; z-index: 10; top: calc(100% + 6px); right: 0; min-width: 193px; padding: 8px; display: flex; flex-direction: column; border-radius: var(--radius-md); background: var(--raised); box-shadow: var(--shadow-raised); }
+.snooze__menu { position: absolute; z-index: 22; top: calc(100% + 6px); right: 0; min-width: 193px; padding: 8px; display: flex; flex-direction: column; border-radius: var(--radius-md); background: var(--raised); box-shadow: var(--shadow-raised); }
 .snooze__menu--up { top: auto; bottom: calc(100% + 6px); }
 .snooze__menu [role="menuitem"] { padding: 7px 8px; border: 0; border-radius: 8px; background: none; color: var(--ink); font: 400 13px/18px var(--font-sans); text-align: left; white-space: nowrap; cursor: pointer; }
 .snooze__menu [role="menuitem"]:hover, .snooze__menu [role="menuitem"]:focus { background: var(--raised-2); outline: none; }
