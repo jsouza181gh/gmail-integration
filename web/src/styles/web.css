@@ -245,7 +245,18 @@ body:has(.sheet-scrim) { overflow: hidden; }
   .caixa { flex: 1 1 0; min-height: 0; }
   .caixa__filters { flex: none; }
   .caixa__split { flex: 1 1 0; min-height: 320px; flex-wrap: nowrap; align-items: stretch; }
-  .caixa__split > * { overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--raised-2) transparent; }
+  .caixa__split > * { overflow-y: auto; overscroll-behavior: contain; scrollbar-gutter: stable; }
+  /* A 4px bar with no arrows. Its 8px gutter comes out of the right padding, so the content stays put. */
+  .caixa__split > *::-webkit-scrollbar { width: 8px; }
+  .caixa__split > *::-webkit-scrollbar-track { margin: 24px 0; }
+  .caixa__split > *::-webkit-scrollbar-thumb { border: 0 solid transparent; border-right-width: 4px; background: var(--ink-subtle) padding-box; border-radius: 4px; }
+  @supports selector(::-webkit-scrollbar) {
+    .ia-card.caixa__list { padding-right: 0; }
+    .caixa__split > .detail { padding-right: 16px; }
+  }
+  @supports not selector(::-webkit-scrollbar) {
+    .caixa__split > * { scrollbar-width: thin; scrollbar-color: var(--ink-subtle) transparent; }
+  }
 }
 .detail__subject { overflow-wrap: anywhere; }
 .doc-card { display: flex; align-items: center; gap: 12px; background: var(--surface); }
@@ -329,8 +340,8 @@ body:has(.sheet-scrim) { overflow: hidden; }
 }
 
 /* Agente */
-.agent-top { display: flex; align-items: center; justify-content: space-between; gap: var(--space-4); }
-@media (max-width: 639px) { .agent-top { flex-direction: column-reverse; align-items: flex-start; } }
+.agent-top { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--space-4); }
+@media (max-width: 639px) { .agent-top { flex-direction: column-reverse; } }
 .rule-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; align-items: end; }
 .kb-form { flex-wrap: wrap; align-items: flex-end; gap: 12px; }
 .policy-select { width: 180px; height: 36px; }
