@@ -426,6 +426,7 @@ body:has(.sheet-scrim) { overflow: hidden; }
 /* Phones: the bottom nav is fixed, so anything sticky to the bottom sits above it. */
 @media (max-width: 639px) {
   .batch-bar { position: static; } /* phones: last block of the page, never floating over the list */
+  .batch-bar > .ia-btn { flex: 1 1 0; } /* side by side, same width */
   /* One line per group: the name truncates, the round buttons keep a 44px touch height. */
   .group-card__head { flex-wrap: nowrap; padding-inline: 20px; }
   .group-card__head > .check-btn { flex: 1 1 0; min-width: 0; }

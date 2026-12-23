@@ -144,7 +144,7 @@ export default function Aprovacoes() {
         </label>
         <button type="button" className="ia-btn" disabled={!canAct} onClick={() => decide('reject', chosen)}>
           <Icon name="x" />
-          Recusar<span className="ia-kbd">N</span>
+          Recusar
         </button>
         <button
           type="button"
@@ -153,8 +153,7 @@ export default function Aprovacoes() {
           onClick={() => decide('approve', chosen)}
         >
           <Icon name="check" />
-          Aprovar {chosen.length}
-          <span className="ia-kbd">Y</span>
+          Aprovar
         </button>
       </div>
     </Page>
@@ -192,7 +191,7 @@ function GroupCard({
           <span className="group-card__title">
             {kindIcon ? <Icon name={kindIcon} size={18} /> : null}
             <span className="h-heading">{g.title}</span>
-            {phone && by === 'kind' ? <Badge>{ids.length}</Badge> : null}
+            {by === 'kind' ? <Badge>{ids.length}</Badge> : null}
             {phone || by === 'kind'
               ? null
               : g.kinds.map(({ kind, count }) => {
@@ -230,7 +229,7 @@ function GroupCard({
           <span className="toolbar">
             <button type="button" className="ia-btn ia-btn--primary ia-btn--sm" disabled={busy} onClick={() => onDecide('approve', ids)}>
               <Icon name="check" />
-              Aprovar {ids.length}
+              Aprovar
             </button>
             <button type="button" className="ia-btn ia-btn--sm" disabled={busy} onClick={() => onDecide('reject', ids)}>
               <Icon name="x" />
