@@ -1,7 +1,7 @@
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http } from 'msw'
-import { expect, test, vi } from 'vitest'
+import { afterEach, expect, test, vi } from 'vitest'
 import type { Action } from '../src/api/schemas'
 import { action, rule } from './fixtures'
 import { server } from './server'
@@ -217,4 +217,39 @@ test('big_group_pages_its_items_but_approve_covers_the_whole_group', async () =>
   await user.click(within(group).getByRole('button', { name: /Aprovar 12/ }))
   await waitFor(() => expect(sent).toHaveLength(1), { timeout: 3000 })
   expect(sent[0]?.ids).toHaveLength(12)
+})
+
+const onPhone = () =>
+  vi.stubGlobal('matchMedia', (query: string) => ({
+    matches: query.includes('max-width: 639px'),
+    addEventListener: () => {},
+    removeEventListener: () => {},
+  }))
+
+afterEach(() => vi.unstubAllGlobals())
+
+test('phone_by_sender_has_no_counts_and_shows_the_action_icon_instead_of_the_chat_link', async () => {
+  onPhone()
+  load([...archive, a({ id: 7, rule_id: null, kind: 'block_sender', subject: 'Vaga 7', sender: 'Catho <v@catho.com>' })])
+  const user = userEvent.setup()
+  renderApp('/aprovacoes')
+  await user.click(await screen.findByRole('button', { name: 'Por remetente' }))
+  const group = await screen.findByRole('region', { name: 'Catho' })
+  expect(within(group).queryByText(/Arquivar 2|Bloquear 1|^3$/)).not.toBeInTheDocument()
+  expect(within(group).getAllByRole('img', { name: 'Arquivar' })).toHaveLength(2)
+  expect(within(group).getAllByRole('img', { name: 'Bloquear' })).toHaveLength(1)
+  expect(within(group).queryByRole('link', { name: /Discutir no chat/ })).not.toBeInTheDocument()
+})
+
+test('phone_round_buttons_decide_the_whole_group', async () => {
+  onPhone()
+  load()
+  const approved = captureDecisions('approve', ok)
+  const user = userEvent.setup()
+  renderApp('/aprovacoes')
+  const group = await screen.findByRole('region', { name: 'Lixeira' })
+  expect(within(group).getByText('3')).toBeInTheDocument()
+  expect(within(group).getByRole('button', { name: 'Recusar 3' })).toBeEnabled()
+  await user.click(within(group).getByRole('button', { name: 'Aprovar 3' }))
+  await waitFor(() => expect(approved).toEqual([{ ids: [1, 2, 3] }]), { timeout: 2000 })
 })
