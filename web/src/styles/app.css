@@ -28,6 +28,13 @@ button { font-family: inherit; }
 .page--wide { max-width: none; }
 .page-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: var(--space-4); }
 .page-head__text { display: flex; flex-direction: column; gap: var(--space-1); }
+/* Beside the side menu the title is for screen readers only (ui/Page.tsx: PageHead). */
+@media (min-width: 640px) {
+  .page-head { align-items: center; }
+  .page-head--bare { position: absolute; }
+  .page-head__text:not(:has(p)) { display: contents; } /* no empty column before the actions */
+  .page-head h1 { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+}
 /* Relevantes (home): a fixed greeting, then the text the model wrote, typed once it arrives. */
 .greet__bar { display: none; }
 .greet__top { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
@@ -82,6 +89,7 @@ button { font-family: inherit; }
   .page:has(> .greet) { padding-top: 12px; gap: 28px; }
   .greet { display: flex; flex-direction: column; gap: 18px; }
   .greet__bar { display: flex; align-items: center; justify-content: space-between; height: 52px; padding: 0 8px 0 17px; border-radius: 26px; background: var(--card); color: var(--ink); }
+  .greet__hint { flex: 1 1 0; margin-left: 10px; font-size: 15px; line-height: 20px; color: var(--ink-muted); }
   .greet__search { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 22px; color: var(--ink-muted); }
   .greet__date { display: none; }
   .greet__title { font-weight: 300; letter-spacing: -0.025em; }
@@ -99,10 +107,8 @@ button { font-family: inherit; }
 .phone__body { flex: 1 1 0; min-height: 0; overflow: hidden; padding: 0 16px 16px; display: flex; flex-direction: column; gap: 12px; }
 .phone__bottom { flex: none; }
 
-/* Relevantes: blocks by urgency (Figma 93:27749, 95:33811) */
+/* Relevantes: one list at a time, by urgency (Figma: Desktop/Mobile/Relevantes) */
 .rel-block { display: flex; flex-direction: column; gap: 12px; }
-.rel-head { margin: 0; font: inherit; }
-.rel-title { display: inline-flex; align-items: center; gap: 8px; min-width: 0; }
 .rel-list { display: flex; flex-direction: column; gap: 2px; }
 .ia-card.rel-list { padding: 6px; }
 .rel-item { display: flex; align-items: center; gap: 4px; padding-right: 10px; }
@@ -117,13 +123,6 @@ button { font-family: inherit; }
 .snooze__menu [role="menuitem"]:hover, .snooze__menu [role="menuitem"]:focus { background: var(--raised-2); outline: none; }
 .snooze__date { gap: 8px; }
 .snooze__date .ia-btn { background: var(--raised-2); }
-.ia-card.rel-later { padding: 0; }
-.rel-later__head { width: 100%; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 2px 12px; padding: 16px 20px; border: 0; border-radius: var(--radius-lg); background: none; color: var(--ink); font: inherit; text-align: left; cursor: pointer; }
-.rel-later__head > svg { grid-row: 1 / span 2; grid-column: 2; color: var(--ink-muted); transition: transform .16s ease-out; }
-.rel-later__head[aria-expanded="true"] > svg { transform: rotate(180deg); }
-.rel-later__next { grid-column: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.rel-later > .rel-list { padding: 0 6px 6px; }
-@media (prefers-reduced-motion: reduce) { .rel-later__head > svg { transition: none; } }
 @media (max-width: 639px) {
   .rel-item { flex-direction: column; align-items: stretch; gap: 0; padding: 0 0 8px; }
   .rel-item > .ia-row { flex: none; }
@@ -134,9 +133,6 @@ button { font-family: inherit; }
   .snooze__label { display: inline; }
   .snooze__menu { right: auto; left: 0; }
   .snooze__menu [role="menuitem"] { padding: 13px 8px; }
-  .rel-later__head { grid-template-columns: auto minmax(0, 1fr); gap: 2px 8px; }
-  .rel-later__head > svg { grid-row: 1; }
-  .rel-later__next { grid-column: 1 / -1; }
 }
 
 /* Home summary: one quiet strip of shortcuts instead of big-number cards */

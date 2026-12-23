@@ -356,7 +356,7 @@ export default function Configuracoes() {
   const s = settings.data
   return (
     <Page>
-      <PageHead title="Configurações" subtitle="Sua conta, seu Gmail e suas chaves." />
+      <PageHead title="Configurações" />
       <AppearanceCard />
       <div className="cols-2">
         <div className="stack">

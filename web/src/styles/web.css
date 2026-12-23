@@ -236,7 +236,17 @@ body:has(.sheet-scrim) { overflow: hidden; }
 /* Caixa: list + detail on wide screens; one pane at a time below 900px */
 .detail { display: flex; flex-direction: column; gap: 16px; padding: 24px; }
 .detail > * { flex-shrink: 0; } /* the full-screen phone pane has a fixed height: never squash the e-mail */
+.caixa, .caixa__filters { display: flex; flex-direction: column; gap: var(--space-6); }
+.ia-card.caixa__list { padding: 6px; display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: 2px; }
 .caixa__bar { display: none; }
+/* The page fits the window and each pane scrolls by itself, so a long e-mail never outgrows the list. */
+@media (min-width: 900px) {
+  .page:has(> .caixa) { height: 100vh; padding-bottom: var(--space-6); }
+  .caixa { flex: 1 1 0; min-height: 0; }
+  .caixa__filters { flex: none; }
+  .caixa__split { flex: 1 1 0; min-height: 320px; flex-wrap: nowrap; align-items: stretch; }
+  .caixa__split > * { overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--raised-2) transparent; }
+}
 .detail__subject { overflow-wrap: anywhere; }
 .doc-card { display: flex; align-items: center; gap: 12px; background: var(--surface); }
 .doc-card__icon { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 12px; background: var(--raised); flex: none; }
@@ -262,7 +272,7 @@ body:has(.sheet-scrim) { overflow: hidden; }
 .check-btn { border: 0; background: none; padding: 0; font: inherit; text-align: left; }
 .group-card { padding: 0; overflow: hidden; }
 .group-card__head { padding: 14px 16px; background: var(--surface); border-bottom: 1px solid var(--line); flex-wrap: wrap; }
-.group-card__title { display: flex; flex-direction: column; }
+.group-card__title { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); min-width: 0; overflow-wrap: anywhere; }
 .group-card__warn { padding: 10px 16px; border-bottom: 1px solid var(--line); }
 .group-card__item { grid-template-columns: auto 1fr auto auto; align-items: center; cursor: default; }
 .group-card__item:hover { background: var(--raised); }
@@ -297,6 +307,13 @@ body:has(.sheet-scrim) { overflow: hidden; }
 /* Execuções */
 .backfill-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 16px; }
 .run-row { grid-template-columns: auto 1fr auto; align-items: center; }
+.step { display: flex; align-items: flex-start; gap: var(--space-2); }
+.step__text { flex: 1 1 0; min-width: 0; overflow-wrap: anywhere; }
+.step__detail::before { content: ' → '; }
+@media (max-width: 639px) {
+  .step__detail { display: block; color: var(--ink-muted); }
+  .step__detail::before { content: none; }
+}
 .dead-job { align-items: flex-start; }
 .dead-job__text { display: flex; flex-direction: column; min-width: 0; }
 .usage-chart { display: flex; align-items: flex-end; gap: 8px; height: 120px; padding: 8px 4px 0; border-bottom: 1px solid var(--line); }
@@ -312,6 +329,8 @@ body:has(.sheet-scrim) { overflow: hidden; }
 }
 
 /* Agente */
+.agent-top { display: flex; align-items: center; justify-content: space-between; gap: var(--space-4); }
+@media (max-width: 639px) { .agent-top { flex-direction: column-reverse; align-items: flex-start; } }
 .rule-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; align-items: end; }
 .kb-form { flex-wrap: wrap; align-items: flex-end; gap: 12px; }
 .policy-select { width: 180px; height: 36px; }

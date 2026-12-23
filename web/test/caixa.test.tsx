@@ -238,3 +238,15 @@ test('search_is_not_focused_on_a_plain_visit', async () => {
   renderApp('/caixa')
   expect(await screen.findByLabelText('Buscar na caixa')).not.toHaveFocus()
 })
+
+test('another_email_opens_from_its_top', async () => {
+  load()
+  const user = userEvent.setup()
+  renderApp('/caixa')
+  const detail = await screen.findByRole('article', { name: 'Detalhe' })
+  await within(detail).findByRole('heading', { name: 'Sua conta de novembro chegou' })
+  detail.scrollTop = 300
+  await user.click(screen.getByRole('link', { name: /Sua fatura fechou/ }))
+  await within(detail).findByRole('heading', { name: 'Sua fatura fechou' })
+  expect(detail.scrollTop).toBe(0)
+})

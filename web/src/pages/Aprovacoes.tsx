@@ -15,7 +15,7 @@ import { Check } from '../ui/Check'
 import { Chip } from '../ui/Chip'
 import { Empty } from '../ui/Empty'
 import { Icon } from '../ui/Icon'
-import { Page, PageHead } from '../ui/Page'
+import { Page } from '../ui/Page'
 import { useToast } from '../ui/Toast'
 import { PAGE_SIZE, usePaged } from '../lib/paging'
 import { Pagination } from '../ui/Pagination'
@@ -26,12 +26,6 @@ const COMMENT_MAX = 500
 
 const plural = (n: number, one: string, many: string): string => `${n} ${n === 1 ? one : many}`
 
-function headline(n: number, loading: boolean): string {
-  if (loading) return 'Aprovações'
-  if (n === 0) return 'Nenhuma sugestão esperando você'
-  return `${plural(n, 'sugestão', 'sugestões')} esperando você`
-}
-
 function discussDraft(a: Action): string {
   return `Sobre a sugestão #${a.id} (${actionKind(a.kind).label.toLowerCase()} em ${senderName(a.sender)}): `
 }
@@ -41,31 +35,21 @@ function decisionError(err: unknown): string {
   return err instanceof ApiError ? err.detail : 'Não foi possível registrar a decisão.'
 }
 
-function subtitle(g: ActionGroup, by: GroupBy): string {
-  const n = plural(g.items.length, 'sugestão', 'sugestões')
-  let text: string
-  if (g.ruleStats) {
-    text = `regra, ${n}, ${g.ruleStats.approved} aprovadas, ${g.ruleStats.rejected} recusadas até hoje`
-  } else if (by === 'rule') {
-    text = `agente, ${n}`
-  } else {
-    text = n
-  }
-  return g.kind === 'block_sender' ? `${text}, nunca roda sozinha` : text
-}
-
 export default function Aprovacoes() {
   const qc = useQueryClient()
   const toast = useToast()
   const deferred = useDeferred(DECISION_DELAY_MS)
   const actions = usePendingActions()
   const ruleList = useQuery({ queryKey: ['rules'], queryFn: rules })
-  const [by, setBy] = useState<GroupBy>('rule')
+  const [picked, setPicked] = useState<GroupBy>('kind')
   const [selected, setSelected] = useState<ReadonlySet<number>>(new Set())
   const [comment, setComment] = useState('')
   const [now] = useState(() => new Date())
 
   const items = actions.data ?? []
+  // without a suggestion made by a rule, that view would have nothing to tell apart
+  const fromRules = items.some((a) => a.rule_id !== null)
+  const by = picked === 'rule' && !fromRules ? 'kind' : picked
   const groups = groupActions(items, by, ruleList.data ?? [])
   const chosen = items.filter((a) => selected.has(a.id)).map((a) => a.id)
 
@@ -111,17 +95,12 @@ export default function Aprovacoes() {
 
   return (
     <Page>
-      <PageHead
-        title={headline(items.length, actions.isPending)}
-        subtitle="Nada que esconda e-mail roda sem a sua aprovação. Recusar com um comentário ensina o agente."
-        actions={
-          <div className="toolbar" role="group" aria-label="Agrupar por">
-            <Chip pressed={by === 'rule'} onClick={() => setBy('rule')}>Por regra</Chip>
-            <Chip pressed={by === 'sender'} onClick={() => setBy('sender')}>Por remetente</Chip>
-            <Chip pressed={by === 'kind'} onClick={() => setBy('kind')}>Por ação</Chip>
-          </div>
-        }
-      />
+      <h1 className="sr-only">Aprovações</h1>
+      <div className="chips" role="group" aria-label="Agrupar por">
+        <Chip pressed={by === 'kind'} onClick={() => setPicked('kind')}>Por ação</Chip>
+        <Chip pressed={by === 'sender'} onClick={() => setPicked('sender')}>Por remetente</Chip>
+        {fromRules ? <Chip pressed={by === 'rule'} onClick={() => setPicked('rule')}>Por regra</Chip> : null}
+      </div>
 
       {actions.isSuccess && items.length === 0 ? (
         <Empty
@@ -156,7 +135,7 @@ export default function Aprovacoes() {
           <Icon name="message" />
           <input
             aria-label="Comentário"
-            placeholder="Comentário para o agente (opcional) — vira conhecimento"
+            placeholder="Comentário (opcional)"
             maxLength={COMMENT_MAX}
             value={comment}
             onChange={(e) => setComment(e.target.value)}
@@ -200,7 +179,7 @@ function GroupCard({
 }) {
   const ids = g.items.map((a) => a.id)
   const allOn = ids.every((id) => selected.has(id))
-  const info = g.kind ? actionKind(g.kind) : null
+  const kindIcon = by === 'kind' && g.kinds[0] ? actionKind(g.kinds[0].kind).icon : null
   const important = g.items.filter((a: Action) => a.has_important_attachment).length
   const pg = usePaged(g.items, g.key)
 
@@ -209,15 +188,18 @@ function GroupCard({
       <div className="spread group-card__head">
         <Check checked={allOn} onChange={() => onToggle(ids, !allOn)}>
           <span className="group-card__title">
-            <span className="row" style={{ flexWrap: 'wrap' }}>
-              <span className="h-heading">{g.title}</span>
-              {info ? (
-                <Badge tone={info.danger ? 'danger' : 'neutral'} icon={info.icon}>
-                  {info.label}
-                </Badge>
-              ) : null}
-            </span>
-            <span className="t-small ia-muted">{subtitle(g, by)}</span>
+            {kindIcon ? <Icon name={kindIcon} size={18} /> : null}
+            <span className="h-heading">{g.title}</span>
+            {by === 'kind'
+              ? null
+              : g.kinds.map(({ kind, count }) => {
+                  const info = actionKind(kind)
+                  return (
+                    <Badge key={kind} tone={info.danger ? 'danger' : 'neutral'} icon={info.icon}>
+                      {`${info.label} ${count}`}
+                    </Badge>
+                  )
+                })}
           </span>
         </Check>
         <span className="toolbar">
@@ -248,7 +230,7 @@ function GroupCard({
             <span style={{ display: 'flex', flexDirection: 'column', minWidth: 0 }}>
               <span className="ia-row__subject">{subjectOf(a)}</span>
               <span className="ia-row__from">
-                {senderName(a.sender)}, {a.reason}
+                {by === 'sender' ? actionKind(a.kind).label : senderName(a.sender)}, {a.reason}
               </span>
             </span>
             <span className="ia-num ia-subtle">{formatWhen(a.created_at, now)}</span>

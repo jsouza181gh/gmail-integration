@@ -7,12 +7,16 @@ import { headline, headlineSize } from '../../lib/greeting'
 import { useTypewriter } from '../../lib/typewriter'
 import { CrivoMark } from '../../ui/Brand'
 import { Icon } from '../../ui/Icon'
+import { useIsPhone } from '../../ui/useIsPhone'
 
+// The same text fills more lines on a phone, so there it is written faster.
 const TYPING_S = 1.5
+const TYPING_PHONE_S = 0.8
 
 /** The fixed greeting, then what the model has to say, typed when it arrives. */
 export function Greeting({ now }: { now: Date }) {
   const me = useMe()
+  const phone = useIsPhone()
   // one answer per visit: a new one while reading would retype the text
   const answer = useQuery({
     queryKey: ['greeting'],
@@ -23,11 +27,12 @@ export function Greeting({ now }: { now: Date }) {
   })
   const title = headline(now, me.data?.display_name ?? answer.data?.name ?? null)
   const text = answer.data?.text ?? ''
-  const typed = useTypewriter(text, true, { seconds: TYPING_S, ignoreReducedMotion: true })
+  const typed = useTypewriter(text, true, { seconds: phone ? TYPING_PHONE_S : TYPING_S, ignoreReducedMotion: true })
   return (
     <header className="greet">
       <Link to="/caixa?buscar=1" className="greet__bar" aria-label="Buscar na caixa">
         <CrivoMark size={30} />
+        <span className="greet__hint">Buscar na caixa</span>
         <span className="greet__search">
           <Icon name="search" size={20} />
         </span>

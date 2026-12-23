@@ -1,5 +1,5 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router'
 import { approve, categories, emailDetail, listEmails, markSeen, reclassify, reject } from '../api/endpoints'
 import { ApiError } from '../api/errors'
@@ -24,7 +24,7 @@ import { Badge } from '../ui/Badge'
 import { Chip } from '../ui/Chip'
 import { Empty } from '../ui/Empty'
 import { Icon } from '../ui/Icon'
-import { Page, PageHead } from '../ui/Page'
+import { Page } from '../ui/Page'
 import { Pagination } from '../ui/Pagination'
 import { EmailBody } from '../ui/EmailBody'
 import { EmailRow } from '../ui/Row'
@@ -68,27 +68,33 @@ export default function Caixa() {
   const items = list.data?.items ?? []
   const selectedId = emailId ?? items[0]?.id
 
+  // Each pane scrolls on its own (wide screens): new content starts at its top.
+  const listPane = useRef<HTMLElement>(null)
+  const detailPane = useRef<HTMLElement>(null)
+  useEffect(() => {
+    if (listPane.current) listPane.current.scrollTop = 0
+  }, [page, category, onlyRelevant, q])
+  useEffect(() => {
+    if (detailPane.current) detailPane.current.scrollTop = 0
+  }, [selectedId])
+
   return (
     <Page wide>
       <div className={emailId ? 'caixa caixa--detail' : 'caixa'}>
         <div className="caixa__filters">
-          <PageHead
-            title={category ?? 'Caixa'}
-            actions={
-              <label className="ia-input" style={{ width: 300, maxWidth: '100%' }}>
-                <Icon name="search" />
-                <input
-                  type="search"
-                  aria-label="Buscar na caixa"
-                  autoFocus={params.get('buscar') === '1'}
-                  placeholder="Buscar na caixa"
-                  value={search}
-                  onChange={(e) => setSearch(e.target.value)}
-                />
-              </label>
-            }
-          />
-          <div className="chips" role="group" aria-label="Categorias" style={{ marginTop: 'var(--space-6)' }}>
+          <h1 className="sr-only">Caixa</h1>
+          <label className="ia-input">
+            <Icon name="search" />
+            <input
+              type="search"
+              aria-label="Buscar na caixa"
+              autoFocus={params.get('buscar') === '1'}
+              placeholder="Buscar na caixa"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+            />
+          </label>
+          <div className="chips" role="group" aria-label="Categorias">
             <Chip pressed={category === undefined} onClick={() => setCategory(undefined)}>
               Todas
             </Chip>
@@ -103,8 +109,8 @@ export default function Caixa() {
           </div>
         </div>
 
-        <div className="split" style={{ marginTop: 'var(--space-6)' }}>
-          <section className="split__list ia-card" style={{ padding: 6, display: 'grid', gap: 2 }} aria-label="Lista">
+        <div className="split caixa__split">
+          <section ref={listPane} className="split__list ia-card caixa__list" aria-label="Lista">
             {items.map((e) => (
               <EmailRow
                 key={e.id}
@@ -139,7 +145,7 @@ export default function Caixa() {
             ) : null}
           </section>
 
-          <article className="split__detail ia-card detail" aria-label="Detalhe">
+          <article ref={detailPane} className="split__detail ia-card detail" aria-label="Detalhe">
             {selectedId ? (
               <DetailPane key={selectedId} emailId={selectedId} now={now} />
             ) : (

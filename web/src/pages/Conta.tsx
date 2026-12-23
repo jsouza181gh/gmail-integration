@@ -105,7 +105,7 @@ export default function Conta() {
   return (
     <Page>
       <PageHead
-        title="Sua conta"
+        title="Conta"
         subtitle={info ? info.email : undefined}
         actions={
           info ? (

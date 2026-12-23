@@ -277,7 +277,7 @@ export default function Admin() {
   if (!me.data) return null
   return (
     <Page>
-      <PageHead title="Administração" subtitle="Quem entra e como cada conta está. Sem conteúdo de e-mail." />
+      <PageHead title="Administração" />
       <div className="stack">
         <InvitesCard />
         <AccountsCard />
