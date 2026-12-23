@@ -30,7 +30,7 @@
 :root {
   --space-1: 4px; --space-2: 8px; --space-3: 12px; --space-4: 16px; --space-5: 20px; --space-6: 24px; --space-8: 32px; --space-12: 48px;
   --radius-sm: 10px; --radius-md: 14px; --radius-lg: 24px; --radius-full: 9999px;
-  --nav-bottom-height: 68px; --nav-side-width: 232px; --control-height: 40px;
+  --nav-bottom-height: calc(68px + env(safe-area-inset-bottom, 0px)); /* the page paints under the system bar */ --nav-side-width: 232px; --control-height: 40px;
   --font-sans: Outfit, "Segoe UI", system-ui, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, monospace;
 }

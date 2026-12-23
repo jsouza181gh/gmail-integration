@@ -211,7 +211,8 @@ body:has(.sheet-scrim) { overflow: hidden; }
   .chat-back { display: inline-flex; }
   .chat-title-btn { justify-content: center; }
   .chat-main { padding: 16px; gap: 16px; }
-  .chat-foot { padding: 8px 12px calc(12px + env(safe-area-inset-bottom)); }
+  /* The system bar's inset, minus what the on-screen keyboard already covers. */
+  .chat-foot { padding: 8px 12px calc(12px + max(0px, env(safe-area-inset-bottom, 0px) - (100dvh - var(--vv-height, 100dvh) - var(--vv-top, 0px)))); }
   .chat-hint { display: none; }
   .chat-col--empty .chat-main { flex: 1 1 0; margin-top: 0; justify-content: center; }
   .chat-col--empty .chat-foot { margin-bottom: 0; }
@@ -273,7 +274,7 @@ body:has(.sheet-scrim) { overflow: hidden; }
     overflow-y: auto; overscroll-behavior: contain; background: var(--bg);
   }
   .caixa--detail .caixa__bar {
-    display: flex; position: sticky; top: 0; z-index: 1; margin: 0 -16px; padding: 10px 8px;
+    display: flex; position: sticky; top: 0; z-index: 1; margin: 0 -16px; padding: calc(10px + env(safe-area-inset-top, 0px)) 8px 10px;
     background: var(--bg); border-bottom: 1px solid var(--line);
   }
   body:has(.caixa--detail) { overflow: hidden; }
@@ -428,11 +429,11 @@ body:has(.sheet-scrim) { overflow: hidden; }
      fixed, only the messages scroll. It follows the visible viewport (Chat/index.tsx),
      so the composer sits right above the on-screen keyboard. */
   .shell--chat .shell__bottom { display: none; }
-  .shell--chat .shell__main { padding-bottom: 0; }
+  .shell--chat .shell__main { padding-block: 0; }
   body:has(.shell--chat) { overflow: hidden; overscroll-behavior: none; }
   .chat-page {
     position: fixed; left: 0; right: 0; top: var(--vv-top, 0px); height: var(--vv-height, 100dvh);
-    min-height: 0; z-index: 25; background: var(--bg);
+    min-height: 0; z-index: 25; background: var(--bg); padding-top: env(safe-area-inset-top, 0px);
   }
 }
 
