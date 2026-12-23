@@ -14,20 +14,24 @@ const items: Action[] = [
 ]
 
 describe('groupActions', () => {
-  test('by_rule_names_rule_and_agent_groups', () => {
+  test('by_rule_names_the_rules_and_joins_the_rest', () => {
     const groups = groupActions(items, 'rule', [rule])
     expect(groups.map((g) => [g.title, g.items.length])).toEqual([
+      ['Sem regra', 3],
       ['lojas → lixeira', 2],
-      ['Agente: Arquivar', 2],
-      ['Agente: Bloquear', 1],
     ])
-    expect(groups[0]).toMatchObject({
-      kind: 'trash',
-      ruleStats: { approved: 23, rejected: 1 },
-      hasImportantAttachment: true,
-    })
-    expect(groups[1]?.ruleStats).toBeNull()
-    expect(groups[1]?.hasImportantAttachment).toBe(false)
+    expect(groups[0]?.kinds).toEqual([{ kind: 'archive', count: 2 }, { kind: 'block_sender', count: 1 }])
+    expect(groups[0]?.hasImportantAttachment).toBe(false)
+    expect(groups[1]?.kinds).toEqual([{ kind: 'trash', count: 2 }])
+    expect(groups[1]?.hasImportantAttachment).toBe(true)
+  })
+
+  test('mixed_group_lists_every_action_most_asked_first', () => {
+    const mixed = [a({ id: 1, kind: 'star' }), a({ id: 2, kind: 'trash' }), a({ id: 3, kind: 'trash' })]
+    expect(groupActions(mixed, 'sender', [])[0]?.kinds).toEqual([
+      { kind: 'trash', count: 2 },
+      { kind: 'star', count: 1 },
+    ])
   })
 
   test('by_sender_groups_per_address', () => {
@@ -45,9 +49,9 @@ describe('groupActions', () => {
     ])
   })
 
-  test('rule_id_without_known_rule_falls_back_to_agent_title', () => {
+  test('rule_id_without_known_rule_falls_back_to_no_rule', () => {
     const groups = groupActions([a({ id: 9, rule_id: 99, kind: 'trash' })], 'rule', [])
-    expect(groups[0]?.title).toBe('Agente: Lixeira')
+    expect(groups[0]?.title).toBe('Sem regra')
   })
 
   test('unknown_action_kind_uses_raw_kind_as_label', () => {

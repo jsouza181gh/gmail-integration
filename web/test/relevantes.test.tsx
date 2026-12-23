@@ -49,18 +49,45 @@ function load(blocks: Parameters<typeof board>[0], opts: { backfill?: unknown; f
 const block = (name: string) => within(screen.getByRole('region', { name }))
 const settle = (ms: number) => new Promise((r) => setTimeout(r, ms))
 
-test('blocks_render_in_order_and_empty_ones_disappear', async () => {
+const tab = (name: RegExp) => screen.getByRole('button', { name })
+
+test('tabs_open_on_deadlines_and_empty_ones_disappear', async () => {
   load({ deadlines: [school, light], later: [tax] })
   renderApp('/')
-  await screen.findByRole('region', { name: 'Prazos próximos' })
-  const rows = block('Prazos próximos').getAllByRole('link')
+  await screen.findByRole('region', { name: 'Prazos' })
+  const rows = block('Prazos').getAllByRole('link')
   expect(rows[0]).toHaveAttribute('href', '/caixa/b')
   expect(rows[0]).toHaveTextContent('Vence hoje')
   expect(rows[1]).toHaveTextContent('Vence em 2 dias')
-  expect(screen.queryByRole('region', { name: 'Ainda não vistos' })).not.toBeInTheDocument()
-  expect(screen.getByRole('region', { name: 'Mais para frente' })).toBeInTheDocument()
-  expect(screen.queryByText('Ordenado por prazo')).not.toBeInTheDocument()
+  expect(tab(/^Prazos 2$/)).toHaveAttribute('aria-pressed', 'true')
+  expect(tab(/^Mais para frente 1$/)).toHaveAttribute('aria-pressed', 'false')
+  expect(screen.queryByRole('button', { name: /^Não vistos/ })).not.toBeInTheDocument()
   expect(await screen.findByText(/sugestões/)).toHaveTextContent('12 sugestões para aprovar')
+})
+
+test('a_tab_shows_only_its_own_list', async () => {
+  load({ deadlines: [school], unseen: [invite], later: [tax, course] })
+  const user = userEvent.setup()
+  renderApp('/')
+  await screen.findByText('Rematrícula')
+  expect(screen.queryByText('IPTU 2027')).not.toBeInTheDocument()
+  await user.click(tab(/^Mais para frente 2$/))
+  expect(block('Mais para frente').getAllByRole('link')).toHaveLength(2)
+  expect(block('Mais para frente').getAllByRole('button', { name: 'Feito' })).toHaveLength(2)
+  expect(screen.queryByText('Rematrícula')).not.toBeInTheDocument()
+  await user.click(tab(/^Não vistos 1$/))
+  expect(block('Não vistos').getByRole('button', { name: 'Já vi' })).toBeInTheDocument()
+})
+
+test('emptying_a_tab_moves_on_and_undo_comes_back_to_it', async () => {
+  load({ deadlines: [school], unseen: [invite] })
+  const user = userEvent.setup()
+  renderApp('/')
+  await user.click(await screen.findByRole('button', { name: /^Não vistos 1$/ }))
+  await user.click(screen.getByRole('button', { name: 'Já vi' }))
+  expect(screen.getByRole('region', { name: 'Prazos' })).toBeInTheDocument()
+  await user.click(screen.getByRole('button', { name: /Desfazer/ }))
+  expect(block('Não vistos').getByText('Convite para palestra')).toBeInTheDocument()
 })
 
 test('done_hides_the_item_at_once_and_saves_later', async () => {
@@ -68,7 +95,7 @@ test('done_hides_the_item_at_once_and_saves_later', async () => {
   const user = userEvent.setup()
   renderApp('/')
   await screen.findByText('Rematrícula')
-  await user.click(block('Prazos próximos').getAllByRole('button', { name: 'Feito' })[0]!)
+  await user.click(block('Prazos').getAllByRole('button', { name: 'Feito' })[0]!)
   expect(screen.queryByText('Rematrícula')).not.toBeInTheDocument()
   expect(screen.getByText('Marcado como feito')).toBeInTheDocument()
   expect(posts).toEqual([])
@@ -196,26 +223,13 @@ test('snooze_menu_works_with_the_keyboard', async () => {
   expect(button).toHaveFocus()
 })
 
-test('later_block_starts_collapsed_and_shows_the_next_deadline', async () => {
-  load({ later: [tax, course] })
-  const user = userEvent.setup()
-  renderApp('/')
-  const head = await screen.findByRole('button', { name: /^Mais para frente/ })
-  expect(head).toHaveAttribute('aria-expanded', 'false')
-  expect(head).toHaveTextContent('Próximo: IPTU 2027, 12/12')
-  expect(screen.queryByRole('link', { name: /IPTU 2027/ })).not.toBeInTheDocument()
-  await user.click(head)
-  expect(block('Mais para frente').getAllByRole('link')).toHaveLength(2)
-  expect(block('Mais para frente').getAllByRole('button', { name: 'Feito' })).toHaveLength(2)
-})
-
 test('block_with_more_than_ten_items_paginates', async () => {
   const many = Array.from({ length: 12 }, (_, i) => ({ ...invite, id: `r${i}`, subject: `Relevante ${i + 1}` }))
   load({ unseen: many })
   const user = userEvent.setup()
   renderApp('/')
   await screen.findByText('Relevante 1')
-  expect(block('Ainda não vistos').getAllByRole('link')).toHaveLength(10)
+  expect(block('Não vistos').getAllByRole('link')).toHaveLength(10)
   await user.click(screen.getByRole('button', { name: 'Página 2' }))
   expect(screen.getByText('Relevante 12')).toBeInTheDocument()
 })

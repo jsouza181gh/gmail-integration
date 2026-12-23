@@ -43,26 +43,25 @@ export default function Agente() {
 
   return (
     <Page>
-      <PageHead
-        title="Como o agente se comporta"
-        subtitle="Toda mudança vira uma versão nova e fica no histórico."
-        actions={<ModeSwitch />}
-      />
+      <PageHead title="Agente" />
 
-      <div className="chips" role="tablist" aria-label="Seções">
-        {TABS.map(([id, label]) => (
-          <button
-            key={id}
-            type="button"
-            role="tab"
-            className="chip-btn"
-            aria-selected={tab === id}
-            aria-pressed={tab === id}
-            onClick={() => setParams({ aba: id }, { replace: true })}
-          >
-            {label}
-          </button>
-        ))}
+      <div className="agent-top">
+        <div className="chips" role="tablist" aria-label="Seções">
+          {TABS.map(([id, label]) => (
+            <button
+              key={id}
+              type="button"
+              role="tab"
+              className="chip-btn"
+              aria-selected={tab === id}
+              aria-pressed={tab === id}
+              onClick={() => setParams({ aba: id }, { replace: true })}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+        <ModeSwitch />
       </div>
 
       {tab === 'regras' ? <Regras /> : null}

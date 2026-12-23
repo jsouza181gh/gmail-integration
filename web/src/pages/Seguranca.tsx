@@ -141,12 +141,7 @@ export default function Seguranca() {
   return (
     <Page>
       <PageHead
-        title={!admin ? 'Segurança' : blocks.isPending ? 'Segurança' : restricted ? 'Atenção: login com restrições' : 'Tudo em ordem'}
-        subtitle={
-          !admin
-            ? 'Os aparelhos conectados e o que aconteceu na sua conta.'
-            : blocks.isPending ? undefined : restricted ? 'Veja os bloqueios abaixo.' : 'Login aberto, nenhum IP bloqueado.'
-        }
+        title="Segurança"
         actions={
           !admin || blocks.isPending ? undefined : restricted ? (
             <Badge tone="warning" icon="alert">Login com restrições</Badge>

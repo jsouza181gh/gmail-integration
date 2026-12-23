@@ -1,6 +1,5 @@
-import { useState, type ReactNode } from 'react'
 import type { EmailListItem } from '../../api/schemas'
-import { dueLabel, formatDayMonth, formatWhen, senderName, subjectOf } from '../../lib/format'
+import { dueLabel, formatWhen, senderName, subjectOf } from '../../lib/format'
 import { usePaged } from '../../lib/paging'
 import { Badge } from '../../ui/Badge'
 import { Icon } from '../../ui/Icon'
@@ -18,7 +17,6 @@ export interface Marks {
 interface BlockProps extends Marks {
   title: string
   items: EmailListItem[]
-  total: number
   now: Date
   unread?: boolean
 }
@@ -61,7 +59,7 @@ function Item({ e, now, unread, label, onMark, onSnooze }: { e: EmailListItem; n
   )
 }
 
-function Items({ title, items, now, unread = false, ...marks }: Omit<BlockProps, 'total'>) {
+function Items({ title, items, now, unread = false, ...marks }: BlockProps) {
   const paged = usePaged(items)
   return (
     <>
@@ -73,48 +71,11 @@ function Items({ title, items, now, unread = false, ...marks }: Omit<BlockProps,
   )
 }
 
-function Title({ title, total }: { title: string; total: number }): ReactNode {
-  return (
-    <span className="rel-title">
-      <span className="h-heading">{title}</span>
-      <span className="t-small ia-subtle ia-num">{total}</span>
-    </span>
-  )
-}
-
+/** One list of the board: the tab picked above it says which. */
 export function Block(props: BlockProps) {
-  if (props.items.length === 0) return null
   return (
-    <section className="rel-block" aria-label={props.title}>
-      <h2 className="rel-head">
-        <Title title={props.title} total={props.total} />
-      </h2>
-      <div className="ia-card rel-list">
-        <Items {...props} />
-      </div>
-    </section>
-  )
-}
-
-/** "Mais para frente": closed until asked, showing only the next deadline. */
-export function LaterBlock(props: BlockProps) {
-  const [open, setOpen] = useState(false)
-  const next = props.items[0]
-  if (!next) return null
-  return (
-    <section className="ia-card rel-later" aria-label={props.title}>
-      <button type="button" className="rel-later__head" aria-expanded={open} onClick={() => setOpen((v) => !v)}>
-        <Title title={props.title} total={props.total} />
-        <Icon name="chevrondown" />
-        <span className="t-small ia-subtle rel-later__next">
-          Próximo: {subjectOf(next)}, {formatDayMonth(next.deadline)}
-        </span>
-      </button>
-      {open ? (
-        <div className="rel-list">
-          <Items {...props} />
-        </div>
-      ) : null}
+    <section className="ia-card rel-list" aria-label={props.title}>
+      <Items {...props} />
     </section>
   )
 }

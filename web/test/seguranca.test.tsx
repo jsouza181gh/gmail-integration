@@ -51,8 +51,8 @@ function load(d: Data = {}) {
 test('all_clear_says_everything_is_in_order', async () => {
   load()
   renderApp('/seguranca')
-  expect(await screen.findByRole('heading', { name: 'Tudo em ordem' })).toBeInTheDocument()
-  expect(screen.getByText('Login aberto')).toBeInTheDocument()
+  expect(await screen.findByRole('heading', { name: 'Segurança' })).toBeInTheDocument()
+  expect(await screen.findByText('Login aberto')).toBeInTheDocument()
   expect(screen.getByText('Nenhum IP bloqueado.')).toBeInTheDocument()
 })
 
@@ -64,7 +64,7 @@ test('blocked_ip_and_global_lock_turn_the_header_into_a_warning', async () => {
     },
   })
   renderApp('/seguranca')
-  expect(await screen.findByRole('heading', { name: 'Atenção: login com restrições' })).toBeInTheDocument()
+  expect(await screen.findByText('Login com restrições')).toBeInTheDocument()
   expect(screen.getByText('Login fechado para todos.')).toBeInTheDocument()
   expect(screen.getByText(/198\.51\.100\.7/)).toBeInTheDocument()
   expect(screen.getByText(/src\.cli\.unlock/)).toBeInTheDocument()

@@ -125,7 +125,7 @@ export default function Execucoes() {
 
   return (
     <Page>
-      <PageHead title="O que o sistema está fazendo" />
+      <PageHead title="Execuções" />
 
       {backfill.data ? <BackfillCard
           status={backfill.data}
@@ -219,7 +219,7 @@ export default function Execucoes() {
           ) : null}
         </section>
 
-        <section className="split__detail ia-card" style={{ display: 'grid', gap: 12 }} aria-label="Execuções do agente">
+        <section className="split__detail ia-card" style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: 12 }} aria-label="Execuções do agente">
           <div className="spread">
             <h2 className="h-heading">Execuções do agente</h2>
             <span className="t-small ia-subtle">por que ele sugeriu isso?</span>
@@ -239,13 +239,16 @@ export default function Execucoes() {
                 const ms =
                   s.finished_at === null ? null : Date.parse(s.finished_at) - Date.parse(s.started_at)
                 return (
-                  <div key={s.id} className="row t-small">
+                  <div key={s.id} className="step t-small">
                     <span className="ia-num ia-subtle">{s.position}</span>
                     <span style={{ color: s.status === 'ok' ? 'var(--accent)' : 'var(--warning)' }}>
                       <Icon name={s.status === 'ok' ? 'check' : 'alert'} />
                     </span>
-                    <span>{s.detail ? `${s.name} → ${s.detail}` : s.name}</span>
-                    <span className="ia-num ia-subtle" style={{ marginLeft: 'auto' }}>
+                    <span className="step__text">
+                      {s.name}
+                      {s.detail ? <span className="step__detail">{s.detail}</span> : null}
+                    </span>
+                    <span className="ia-num ia-subtle">
                       {ms === null || Number.isNaN(ms) ? '—' : formatDuration(ms)}
                     </span>
                   </div>

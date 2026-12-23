@@ -12,7 +12,7 @@ import { Badge } from '../ui/Badge'
 import { Chip } from '../ui/Chip'
 import { Empty } from '../ui/Empty'
 import { Icon } from '../ui/Icon'
-import { Page, PageHead } from '../ui/Page'
+import { Page } from '../ui/Page'
 import { Pagination } from '../ui/Pagination'
 import { useToast } from '../ui/Toast'
 
@@ -94,24 +94,19 @@ export default function Documentos() {
 
   return (
     <Page>
-      <PageHead
-        title="Documentos"
-        subtitle="Anexos lidos pelo agente. O arquivo continua no Gmail e é baixado na hora."
-        actions={
-          <label className="ia-input" style={{ width: 300, maxWidth: '100%' }}>
-            <Icon name="search" />
-            <input
-              ref={searchRef}
-              type="search"
-              aria-label="Buscar documentos"
-              placeholder="Emissor, título, arquivo…"
-              value={text}
-              onChange={(e) => setText(e.target.value)}
-            />
-            <span className="ia-kbd">/</span>
-          </label>
-        }
-      />
+      <h1 className="sr-only">Documentos</h1>
+      <label className="ia-input">
+        <Icon name="search" />
+        <input
+          ref={searchRef}
+          type="search"
+          aria-label="Buscar documentos"
+          placeholder="Emissor, título, arquivo…"
+          value={text}
+          onChange={(e) => setText(e.target.value)}
+        />
+        <span className="ia-kbd">/</span>
+      </label>
 
       <div className="spread" style={{ flexWrap: 'wrap' }}>
         <div className="chips" role="group" aria-label="Classe">

@@ -4,21 +4,12 @@ export function Page({ children, wide = false }: { children: ReactNode; wide?: b
   return <div className={wide ? 'page page--wide' : 'page'}>{children}</div>
 }
 
-export function PageHead({
-  title,
-  subtitle,
-  kicker,
-  actions,
-}: {
-  title: string
-  subtitle?: ReactNode
-  kicker?: string
-  actions?: ReactNode
-}) {
+/** Top of a page. The title shows on phones only, where "Mais" hides the menu
+ * item; on wider screens the side menu already names the page. */
+export function PageHead({ title, subtitle, actions }: { title: string; subtitle?: ReactNode; actions?: ReactNode }) {
   return (
-    <header className="page-head">
+    <header className={subtitle || actions ? 'page-head' : 'page-head page-head--bare'}>
       <div className="page-head__text">
-        {kicker ? <span className="t-small ia-subtle">{kicker}</span> : null}
         <h1 className="h-display">{title}</h1>
         {subtitle ? (
           <p className="t-body ia-muted" style={{ margin: 0 }}>

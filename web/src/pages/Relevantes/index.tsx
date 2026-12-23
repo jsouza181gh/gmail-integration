@@ -6,14 +6,17 @@ import { qk, useBackfill, usePendingCount } from '../../api/hooks'
 import type { EmailListItem } from '../../api/schemas'
 import { formatDayMonth, formatPercent } from '../../lib/format'
 import { useMarks, withoutEmails } from '../../lib/marks'
+import { Chip } from '../../ui/Chip'
 import { Empty } from '../../ui/Empty'
 import { Icon } from '../../ui/Icon'
 import { Page } from '../../ui/Page'
 import { Progress } from '../../ui/Progress'
-import { Block, LaterBlock } from './Block'
+import { Block } from './Block'
 import { Greeting } from './Greeting'
 
 const EMPTY = { items: [], total: 0 }
+
+type Tab = 'deadlines' | 'unseen' | 'later'
 
 export default function Relevantes() {
   const board = useQuery({ queryKey: qk.relevant, queryFn: relevantBoard })
@@ -21,17 +24,25 @@ export default function Relevantes() {
   const pending = usePendingCount()
   const [now] = useState(() => new Date())
   const { hidden, mark } = useMarks()
+  const [picked, setPicked] = useState<Tab | null>(null)
 
   const percent = backfill.data?.percent ?? null
   const { deadlines, unseen, later } = board.data
     ? withoutEmails(board.data, (id) => hidden.has(id))
     : { deadlines: EMPTY, unseen: EMPTY, later: EMPTY }
-  const nothing = deadlines.items.length + unseen.items.length + later.items.length === 0
 
   const done = (e: EmailListItem) => mark(e.id, 'Marcado como feito', () => markDone(e.id))
   const seen = (e: EmailListItem) => mark(e.id, 'Marcado como visto', () => markSeen(e.id))
   const onSnooze = (e: EmailListItem, until: string) =>
     mark(e.id, `Volta em ${formatDayMonth(until)}`, () => snooze(e.id, until))
+
+  const tabs = [
+    { id: 'deadlines' as Tab, title: 'Prazos', label: 'Feito', onMark: done, unread: false, ...deadlines },
+    { id: 'unseen' as Tab, title: 'Não vistos', label: 'Já vi', onMark: seen, unread: true, ...unseen },
+    { id: 'later' as Tab, title: 'Mais para frente', label: 'Feito', onMark: done, unread: false, ...later },
+  ].filter((t) => t.items.length > 0)
+  // the picked one, or the most urgent when it has nothing (left)
+  const current = tabs.find((t) => t.id === picked) ?? tabs[0]
 
   return (
     <Page>
@@ -75,10 +86,28 @@ export default function Relevantes() {
       </nav>
 
       {board.isError ? <Empty text="Não foi possível carregar os e-mails relevantes." /> : null}
-      {board.isSuccess && nothing ? <Empty text="Nada pede sua atenção agora." /> : null}
-      <Block title="Prazos próximos" label="Feito" {...deadlines} now={now} onMark={done} onSnooze={onSnooze} />
-      <Block title="Ainda não vistos" label="Já vi" {...unseen} now={now} unread onMark={seen} onSnooze={onSnooze} />
-      <LaterBlock title="Mais para frente" label="Feito" {...later} now={now} onMark={done} onSnooze={onSnooze} />
+      {board.isSuccess && !current ? <Empty text="Nada pede sua atenção agora." /> : null}
+      {current ? (
+        <div className="rel-block">
+          <div className="chips" role="group" aria-label="Mostrar">
+            {tabs.map((t) => (
+              <Chip key={t.id} pressed={t.id === current.id} onClick={() => setPicked(t.id)}>
+                {`${t.title} ${t.total}`}
+              </Chip>
+            ))}
+          </div>
+          <Block
+            key={current.id}
+            title={current.title}
+            label={current.label}
+            items={current.items}
+            unread={current.unread}
+            now={now}
+            onMark={current.onMark}
+            onSnooze={onSnooze}
+          />
+        </div>
+      ) : null}
     </Page>
   )
 }

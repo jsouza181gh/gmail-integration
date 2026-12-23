@@ -49,19 +49,41 @@ async function selectGroup(user: ReturnType<typeof userEvent.setup>, title: stri
   await user.click(within(group).getAllByRole('checkbox')[0]!)
 }
 
-test('groups_by_rule_then_by_sender', async () => {
+test('groups_by_action_then_sender_then_rule', async () => {
   load()
   const user = userEvent.setup()
   renderApp('/aprovacoes')
-  expect(await screen.findByRole('heading', { name: '6 sugestões esperando você' })).toBeInTheDocument()
-  const lojas = screen.getByRole('region', { name: 'lojas → lixeira' })
-  expect(lojas).toHaveTextContent('regra, 3 sugestões, 23 aprovadas, 1 recusadas até hoje')
-  expect(screen.getByRole('region', { name: 'Agente: Arquivar' })).toBeInTheDocument()
-  expect(screen.getByRole('region', { name: 'Agente: Bloquear' })).toHaveTextContent('nunca roda sozinha')
+  expect(await screen.findByRole('region', { name: 'Lixeira' })).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'Por ação' })).toHaveAttribute('aria-pressed', 'true')
+  expect(screen.getByRole('region', { name: 'Arquivar' })).toBeInTheDocument()
+  expect(screen.getByRole('region', { name: 'Bloquear' })).toBeInTheDocument()
 
   await user.click(screen.getByRole('button', { name: 'Por remetente' }))
-  expect(await screen.findByRole('region', { name: 'Loja' })).toBeInTheDocument()
-  expect(screen.getByRole('region', { name: 'Catho' })).toBeInTheDocument()
+  expect(await screen.findByRole('region', { name: 'Loja' })).toHaveTextContent('Lixeira 3')
+  expect(screen.getByRole('region', { name: 'Catho' })).toHaveTextContent('Arquivar 2')
+
+  await user.click(screen.getByRole('button', { name: 'Por regra' }))
+  expect(await screen.findByRole('region', { name: 'lojas → lixeira' })).toBeInTheDocument()
+  expect(screen.getByRole('region', { name: 'Sem regra' })).toHaveTextContent('Arquivar 2')
+})
+
+test('sender_with_mixed_actions_shows_a_badge_for_each', async () => {
+  const from = { rule_id: null, sender: 'Loja <x@loja.com>' }
+  load([a({ id: 1, kind: 'trash', ...from }), a({ id: 2, kind: 'trash', ...from }), a({ id: 3, kind: 'star', ...from })])
+  const user = userEvent.setup()
+  renderApp('/aprovacoes')
+  await user.click(await screen.findByRole('button', { name: 'Por remetente' }))
+  const group = await screen.findByRole('region', { name: 'Loja' })
+  expect(within(group).getByText('Lixeira 2')).toBeInTheDocument()
+  expect(within(group).getByText('Estrela 1')).toBeInTheDocument()
+  expect(within(group).getByText(/^Estrela, /)).toBeInTheDocument()
+})
+
+test('by_rule_is_offered_only_when_a_rule_made_a_suggestion', async () => {
+  load([...archive, block])
+  renderApp('/aprovacoes')
+  await screen.findByRole('region', { name: 'Arquivar' })
+  expect(screen.queryByRole('button', { name: 'Por regra' })).not.toBeInTheDocument()
 })
 
 test('approve_group_sends_ids_and_omits_empty_comment_after_the_undo_window', async () => {
@@ -69,7 +91,7 @@ test('approve_group_sends_ids_and_omits_empty_comment_after_the_undo_window', as
   const sent = captureDecisions('approve', ok)
   const user = userEvent.setup()
   renderApp('/aprovacoes')
-  await selectGroup(user, 'lojas → lixeira')
+  await selectGroup(user, 'Lixeira')
   expect(screen.getByText('3 selecionadas')).toBeInTheDocument()
   await user.click(bar().getByRole('button', { name: /^Aprovar 3/ }))
   expect(sent).toEqual([])
@@ -81,7 +103,7 @@ test('comment_is_sent_with_the_decision', async () => {
   const sent = captureDecisions('reject', ok)
   const user = userEvent.setup()
   renderApp('/aprovacoes')
-  await selectGroup(user, 'Agente: Arquivar')
+  await selectGroup(user, 'Arquivar')
   await user.type(screen.getByLabelText('Comentário'), 'nunca arquivar vagas de backend')
   await user.click(bar().getByRole('button', { name: /^Recusar/ }))
   await waitFor(() => expect(sent).toEqual([{ ids: [4, 5], comment: 'nunca arquivar vagas de backend' }]))
@@ -98,7 +120,7 @@ test('undo_before_the_window_ends_sends_nothing', async () => {
   const sent = captureDecisions('approve', ok)
   const user = userEvent.setup()
   renderApp('/aprovacoes')
-  await selectGroup(user, 'lojas → lixeira')
+  await selectGroup(user, 'Lixeira')
   await user.click(bar().getByRole('button', { name: /^Aprovar 3/ }))
   await user.click(await screen.findByRole('button', { name: /Desfazer/ }))
   await new Promise((r) => setTimeout(r, 700))
@@ -111,7 +133,7 @@ test('leaving_the_page_sends_the_pending_decision_at_once', async () => {
   const sent = captureDecisions('approve', ok)
   const user = userEvent.setup()
   renderApp('/aprovacoes')
-  await selectGroup(user, 'lojas → lixeira')
+  await selectGroup(user, 'Lixeira')
   await user.click(bar().getByRole('button', { name: /^Aprovar 3/ }))
   await user.click(within(screen.getAllByRole('navigation', { name: 'Principal' })[0]!).getByRole('link', { name: /Chat/ }))
   await waitFor(() => expect(sent).toEqual([{ ids: [1, 2, 3] }]), { timeout: 250 })
@@ -131,7 +153,7 @@ test('fewer_decided_than_sent_reports_the_real_number_and_reloads', async () => 
   captureDecisions('approve', () => json({ decided: 2 }))
   const user = userEvent.setup()
   renderApp('/aprovacoes')
-  await selectGroup(user, 'lojas → lixeira')
+  await selectGroup(user, 'Lixeira')
   await user.click(bar().getByRole('button', { name: /^Aprovar 3/ }))
   expect(
     await screen.findByText('2 de 3 sugestões aprovadas. As outras já tinham sido decididas.', {}, { timeout: 2000 }),
@@ -146,7 +168,7 @@ test('rate_limit_and_csrf_errors_show_messages_and_keep_the_selection', async ()
   captureDecisions('approve', () => (++n === 1 ? json({ detail: 'muitas requisições' }, 429) : json({ detail: 'requisição recusada' }, 403)))
   const user = userEvent.setup()
   renderApp('/aprovacoes')
-  await selectGroup(user, 'lojas → lixeira')
+  await selectGroup(user, 'Lixeira')
   await user.click(bar().getByRole('button', { name: /^Aprovar 3/ }))
   expect(await screen.findByText('Muitas requisições, tente de novo em instantes', {}, { timeout: 2000 })).toBeInTheDocument()
   expect(screen.getByText('3 selecionadas')).toBeInTheDocument()
@@ -159,7 +181,7 @@ test('rate_limit_and_csrf_errors_show_messages_and_keep_the_selection', async ()
 test('empty_queue_has_message_and_link_to_the_mailbox', async () => {
   load([])
   renderApp('/aprovacoes')
-  expect(await screen.findByRole('heading', { name: 'Nenhuma sugestão esperando você' })).toBeInTheDocument()
+  expect(await screen.findByText('Tudo decidido por aqui.')).toBeInTheDocument()
   expect(screen.getByRole('link', { name: 'Ir para a Caixa' })).toHaveAttribute('href', '/caixa')
 })
 
@@ -185,7 +207,7 @@ test('big_group_pages_its_items_but_approve_covers_the_whole_group', async () =>
   const sent = captureDecisions('approve', ok)
   const user = userEvent.setup()
   renderApp('/aprovacoes')
-  const group = await screen.findByRole('region', { name: 'lojas → lixeira' })
+  const group = await screen.findByRole('region', { name: 'Lixeira' })
   expect(within(group).getByText('Oferta 10')).toBeInTheDocument()
   expect(within(group).queryByText('Oferta 11')).not.toBeInTheDocument()
   expect(within(group).getByRole('button', { name: 'Página 1' })).toHaveAttribute('aria-current', 'page')
