@@ -223,6 +223,44 @@ test('snooze_menu_works_with_the_keyboard', async () => {
   expect(button).toHaveFocus()
 })
 
+const onPhone = () =>
+  vi.stubGlobal('matchMedia', (query: string) => ({
+    matches: query.includes('max-width: 639px'),
+    addEventListener: () => {},
+    removeEventListener: () => {},
+  }))
+afterEach(() => vi.unstubAllGlobals())
+
+test('phone_card_has_round_buttons_and_a_clip_by_the_subject', async () => {
+  onPhone()
+  const posts = load({ deadlines: [{ ...light, category: 'Finanças' }, school] })
+  const user = userEvent.setup()
+  renderApp('/')
+  await screen.findByText('Conta da Light')
+  const [first, second] = block('Prazos').getAllByRole('link')
+  expect(first).toHaveTextContent(/, Finanças/)
+  expect(first).not.toHaveTextContent('Documento')
+  expect(document.querySelector('.rel-item .ia-badge')).toHaveTextContent('Vence em 2 dias')
+  const clip = within(first!).getByRole('img', { name: 'Tem documento' })
+  expect(clip.closest('.ia-row__subject')).toHaveTextContent('Conta da Light')
+  expect(within(second!).queryByRole('img', { name: 'Tem documento' })).not.toBeInTheDocument()
+  const actions = document.querySelector<HTMLElement>('.rel-item__actions')!
+  const names = within(actions).getAllByRole('button').map((b) => b.getAttribute('aria-label'))
+  expect(names).toEqual(['Feito', 'Lembrar depois'])
+  expect(actions).toHaveTextContent('')
+  await user.click(within(actions).getByRole('button', { name: 'Feito' }))
+  await waitFor(() => expect(posts).toEqual([{ path: '/api/emails/a/done', body: null }]))
+})
+
+test('desktop_card_keeps_the_text_button_and_the_document_badge', async () => {
+  load({ deadlines: [light] })
+  renderApp('/')
+  const row = await screen.findByRole('link', { name: /Conta da Light/ })
+  expect(row).toHaveTextContent('Documento')
+  expect(within(row).queryByRole('img', { name: 'Tem documento' })).not.toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'Feito' })).toHaveTextContent('Feito')
+})
+
 test('block_with_more_than_ten_items_paginates', async () => {
   const many = Array.from({ length: 12 }, (_, i) => ({ ...invite, id: `r${i}`, subject: `Relevante ${i + 1}` }))
   load({ unseen: many })

@@ -2,11 +2,13 @@ import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
 import { toIsoDay } from '../../lib/format'
 import { addDays, snoozeOptions } from '../../lib/snooze'
 import { Icon } from '../../ui/Icon'
+import { useIsPhone } from '../../ui/useIsPhone'
 
 const MENU_ROOM = 260 // menu height plus the phone's bottom bar
 
 /** "Lembrar depois": quick days, or any date up to a year ahead. */
 export function SnoozeMenu({ deadline, onPick }: { deadline: string | null; onPick: (until: string) => void }) {
+  const phone = useIsPhone()
   const [open, setOpen] = useState(false)
   const [up, setUp] = useState(false)
   const [choosing, setChoosing] = useState(false)
@@ -64,7 +66,7 @@ export function SnoozeMenu({ deadline, onPick }: { deadline: string | null; onPi
       <button
         ref={button}
         type="button"
-        className="ia-btn ia-btn--ghost ia-btn--sm snooze__open"
+        className={phone ? 'ia-btn ia-btn--sm ia-btn--icon' : 'ia-btn ia-btn--ghost ia-btn--sm ia-btn--icon'}
         aria-label="Lembrar depois"
         title="Lembrar depois"
         aria-haspopup="menu"
@@ -72,7 +74,6 @@ export function SnoozeMenu({ deadline, onPick }: { deadline: string | null; onPi
         onClick={toggle}
       >
         <Icon name="clock" />
-        <span className="snooze__label">Lembrar depois</span>
       </button>
       {open && !choosing ? (
         <div className={place} role="menu" aria-label="Lembrar depois">

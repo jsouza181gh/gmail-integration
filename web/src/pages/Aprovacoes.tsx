@@ -19,6 +19,7 @@ import { Page } from '../ui/Page'
 import { useToast } from '../ui/Toast'
 import { PAGE_SIZE, usePaged } from '../lib/paging'
 import { Pagination } from '../ui/Pagination'
+import { useIsPhone } from '../ui/useIsPhone'
 
 type Verb = 'approve' | 'reject'
 
@@ -143,7 +144,7 @@ export default function Aprovacoes() {
         </label>
         <button type="button" className="ia-btn" disabled={!canAct} onClick={() => decide('reject', chosen)}>
           <Icon name="x" />
-          Recusar<span className="ia-kbd">N</span>
+          Recusar
         </button>
         <button
           type="button"
@@ -152,8 +153,7 @@ export default function Aprovacoes() {
           onClick={() => decide('approve', chosen)}
         >
           <Icon name="check" />
-          Aprovar {chosen.length}
-          <span className="ia-kbd">Y</span>
+          Aprovar
         </button>
       </div>
     </Page>
@@ -182,6 +182,7 @@ function GroupCard({
   const kindIcon = by === 'kind' && g.kinds[0] ? actionKind(g.kinds[0].kind).icon : null
   const important = g.items.filter((a: Action) => a.has_important_attachment).length
   const pg = usePaged(g.items, g.key)
+  const phone = useIsPhone()
 
   return (
     <section className="ia-card group-card" aria-label={g.title}>
@@ -190,7 +191,8 @@ function GroupCard({
           <span className="group-card__title">
             {kindIcon ? <Icon name={kindIcon} size={18} /> : null}
             <span className="h-heading">{g.title}</span>
-            {by === 'kind'
+            {by === 'kind' ? <Badge>{ids.length}</Badge> : null}
+            {phone || by === 'kind'
               ? null
               : g.kinds.map(({ kind, count }) => {
                   const info = actionKind(kind)
@@ -202,16 +204,39 @@ function GroupCard({
                 })}
           </span>
         </Check>
-        <span className="toolbar">
-          <button type="button" className="ia-btn ia-btn--primary ia-btn--sm" disabled={busy} onClick={() => onDecide('approve', ids)}>
-            <Icon name="check" />
-            Aprovar {ids.length}
-          </button>
-          <button type="button" className="ia-btn ia-btn--sm" disabled={busy} onClick={() => onDecide('reject', ids)}>
-            <Icon name="x" />
-            Recusar
-          </button>
-        </span>
+        {phone ? (
+          <span className="toolbar group-card__decide">
+            <button
+              type="button"
+              className="ia-btn ia-btn--sm ia-btn--icon"
+              aria-label={`Recusar ${ids.length}`}
+              disabled={busy}
+              onClick={() => onDecide('reject', ids)}
+            >
+              <Icon name="x" />
+            </button>
+            <button
+              type="button"
+              className="ia-btn ia-btn--primary ia-btn--sm ia-btn--icon"
+              aria-label={`Aprovar ${ids.length}`}
+              disabled={busy}
+              onClick={() => onDecide('approve', ids)}
+            >
+              <Icon name="check" />
+            </button>
+          </span>
+        ) : (
+          <span className="toolbar">
+            <button type="button" className="ia-btn ia-btn--primary ia-btn--sm" disabled={busy} onClick={() => onDecide('approve', ids)}>
+              <Icon name="check" />
+              Aprovar
+            </button>
+            <button type="button" className="ia-btn ia-btn--sm" disabled={busy} onClick={() => onDecide('reject', ids)}>
+              <Icon name="x" />
+              Recusar
+            </button>
+          </span>
+        )}
       </div>
       {important > 0 ? (
         <p className="warn-line group-card__warn">
@@ -234,14 +259,18 @@ function GroupCard({
               </span>
             </span>
             <span className="ia-num ia-subtle">{formatWhen(a.created_at, now)}</span>
-            <Link
-              className="ia-btn ia-btn--ghost ia-btn--sm ia-btn--icon"
-              to={`/chat?draft=${encodeURIComponent(discussDraft(a))}`}
-              aria-label={`Discutir no chat: ${subjectOf(a)}`}
-              title="Discutir no chat"
-            >
-              <Icon name="message" />
-            </Link>
+            {phone ? (
+              <KindIcon kind={a.kind} />
+            ) : (
+              <Link
+                className="ia-btn ia-btn--ghost ia-btn--sm ia-btn--icon"
+                to={`/chat?draft=${encodeURIComponent(discussDraft(a))}`}
+                aria-label={`Discutir no chat: ${subjectOf(a)}`}
+                title="Discutir no chat"
+              >
+                <Icon name="message" />
+              </Link>
+            )}
           </div>
         ))}
       </div>
@@ -251,5 +280,15 @@ function GroupCard({
         </div>
       ) : null}
     </section>
+  )
+}
+
+/** Phones: what the suggestion does, shown where the desktop has the chat link. Not a control. */
+function KindIcon({ kind }: { kind: string }) {
+  const info = actionKind(kind)
+  return (
+    <span className={info.danger ? 'group-card__kind group-card__kind--danger' : 'group-card__kind'} role="img" aria-label={info.label}>
+      <Icon name={info.icon} />
+    </span>
   )
 }
