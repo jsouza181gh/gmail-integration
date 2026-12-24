@@ -112,12 +112,19 @@ button { font-family: inherit; }
 .rel-block { display: flex; flex-direction: column; gap: 12px; }
 .rel-list { display: flex; flex-direction: column; gap: 2px; }
 .ia-card.rel-list { padding: 6px; }
-.rel-item { display: flex; align-items: center; gap: 4px; padding-right: 10px; }
+.rel-item { position: relative; display: flex; align-items: center; gap: 4px; padding-right: 10px; border-radius: var(--radius-md); transition: background .12s ease-out; }
 .rel-item > .ia-row { flex: 1 1 0; min-width: 0; }
+/* The highlight covers the whole item, buttons included; what is grey on it goes one step lighter to stay visible. */
+.rel-item:hover { background: var(--raised); }
+.rel-item > .ia-row:hover { background: none; }
+.rel-item:hover .ia-badge:not(.ia-badge--warning), .rel-item:hover .rel-item__actions > .ia-btn:not(.ia-btn--primary), .rel-item:hover .snooze > .ia-btn:not(.ia-btn--ghost), .rel-item .snooze > .ia-btn--ghost:hover { background: var(--raised-2); }
+.rel-item .rel-item__actions > .ia-btn:not(.ia-btn--primary):hover { background: color-mix(in srgb, var(--raised-2), var(--ink) 8%); }
+.ia-row__subject--clip { display: flex; align-items: center; gap: 6px; }
+.ia-row__subject--clip > span:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.ia-row--unread .ia-row__subject--clip::before { flex: none; margin: 0 2px 0 0; }
+.ia-row__clip { flex: none; display: grid; color: var(--ink-muted); }
 .rel-item__actions { flex: none; display: flex; align-items: center; gap: 4px; }
 .snooze { position: relative; }
-.snooze__open { width: 32px; padding: 0; }
-.snooze__label { display: none; }
 .snooze__menu { position: absolute; z-index: 22; top: calc(100% + 6px); right: 0; min-width: 193px; padding: 8px; display: flex; flex-direction: column; border-radius: var(--radius-md); background: var(--raised); box-shadow: var(--shadow-raised); }
 .snooze__menu--up { top: auto; bottom: calc(100% + 6px); }
 .snooze__menu [role="menuitem"] { padding: 7px 8px; border: 0; border-radius: 8px; background: none; color: var(--ink); font: 400 13px/18px var(--font-sans); text-align: left; white-space: nowrap; cursor: pointer; }
@@ -125,14 +132,14 @@ button { font-family: inherit; }
 .snooze__date { gap: 8px; }
 .snooze__date .ia-btn { background: var(--raised-2); }
 @media (max-width: 639px) {
-  .rel-item { flex-direction: column; align-items: stretch; gap: 0; padding: 0 0 8px; }
-  .rel-item > .ia-row { flex: none; }
-  .rel-item__actions { padding: 0 14px; }
-  .rel-item__actions .ia-btn { position: relative; }
-  .rel-item__actions .ia-btn::before { content: ''; position: absolute; inset: -6px 0; } /* 44px to the finger */
-  .snooze__open { width: auto; padding: 0 14px; }
-  .snooze__label { display: inline; }
-  .snooze__menu { right: auto; left: 0; }
+  .page:has(> .rel-block) { padding-bottom: 72px; } /* the chat button never covers the last item */
+  .rel-item { padding: 0; }
+  /* The round buttons sit on the deadline's line, which keeps its height without a deadline. */
+  .rel-item .ia-row__meta { min-height: 32px; margin-top: 10px; padding-right: 80px; align-items: center; }
+  .rel-item__actions { position: absolute; right: 14px; bottom: 12px; gap: 8px; }
+  .rel-item__actions > .ia-btn, .snooze > .ia-btn { position: relative; }
+  .rel-item__actions > .ia-btn::before, .snooze > .ia-btn::before { content: ''; position: absolute; inset: -6px -4px; } /* 44px to the finger */
+  .snooze > .ia-btn { color: var(--ink-muted); }
   .snooze__menu [role="menuitem"] { padding: 13px 8px; }
 }
 

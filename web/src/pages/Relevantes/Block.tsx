@@ -5,6 +5,7 @@ import { Badge } from '../../ui/Badge'
 import { Icon } from '../../ui/Icon'
 import { Pagination } from '../../ui/Pagination'
 import { EmailRow } from '../../ui/Row'
+import { useIsPhone } from '../../ui/useIsPhone'
 import { SnoozeMenu } from './SnoozeMenu'
 
 export interface Marks {
@@ -21,26 +22,30 @@ interface BlockProps extends Marks {
   unread?: boolean
 }
 
+/** Phones: category by the sender, document as a paperclip, round buttons on the deadline's line. */
 function Item({ e, now, unread, label, onMark, onSnooze }: { e: EmailListItem; now: Date; unread: boolean } & Marks) {
+  const phone = useIsPhone()
   const dl = dueLabel(e.deadline, now)
+  const sender = senderName(e.sender)
   return (
     <div className="rel-item">
       <EmailRow
         to={`/caixa/${encodeURIComponent(e.id)}`}
-        from={senderName(e.sender)}
+        from={phone && e.category ? `${sender}, ${e.category}` : sender}
         date={formatWhen(e.received_at, now)}
         subject={subjectOf(e)}
         snippet={e.snippet}
         unread={unread}
+        clip={phone && e.has_document === true}
         meta={
           <>
-            {e.category ? <Badge>{e.category}</Badge> : null}
+            {e.category && !phone ? <Badge>{e.category}</Badge> : null}
             {dl ? (
               <Badge tone={dl.soon ? 'warning' : 'neutral'} icon="calendar">
                 {dl.text}
               </Badge>
             ) : null}
-            {e.has_document ? (
+            {e.has_document && !phone ? (
               <Badge tone="info" icon="filetext">
                 Documento
               </Badge>
@@ -49,10 +54,22 @@ function Item({ e, now, unread, label, onMark, onSnooze }: { e: EmailListItem; n
         }
       />
       <div className="rel-item__actions">
-        <button type="button" className="ia-btn ia-btn--sm" onClick={() => onMark(e)}>
-          <Icon name="check" />
-          {label}
-        </button>
+        {phone ? (
+          <button
+            type="button"
+            className="ia-btn ia-btn--primary ia-btn--sm ia-btn--icon"
+            aria-label={label}
+            title={label}
+            onClick={() => onMark(e)}
+          >
+            <Icon name="check" />
+          </button>
+        ) : (
+          <button type="button" className="ia-btn ia-btn--sm" onClick={() => onMark(e)}>
+            <Icon name="check" />
+            {label}
+          </button>
+        )}
         <SnoozeMenu deadline={e.deadline} onPick={(until) => onSnooze(e, until)} />
       </div>
     </div>
